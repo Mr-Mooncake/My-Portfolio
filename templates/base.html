@@ -11,6 +11,7 @@
     <a class="logo" href="/">Hussain Tammam</a>
     <nav>
       <a href="/">Home</a>
+      <a href="/blog">Blog</a>
       <a href="/about">About</a>
     </nav>
   </header>
@@ -24,3 +25,21 @@
   </footer>
 </body>
 </html>{{end}}
+
+{{/* Shared list used by blog.html and tag.html. Call it with a []Post. */}}
+{{define "post-list"}}
+<ul class="post-list">
+  {{range .}}
+  <li>
+    <a href="/blog/{{.Slug}}">{{.Title}}</a>{{if .Draft}} <span class="draft">draft</span>{{end}}
+    <p class="meta">
+      <time datetime="{{.Date.Format "2006-01-02"}}">{{.Date.Format "Jan 2, 2006"}}</time>
+      {{range .Tags}} · <a href="/tags/{{.}}">#{{.}}</a>{{end}}
+    </p>
+    {{with .Summary}}<p>{{.}}</p>{{end}}
+  </li>
+  {{else}}
+  <li>No posts yet.</li>
+  {{end}}
+</ul>
+{{end}}

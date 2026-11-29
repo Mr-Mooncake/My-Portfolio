@@ -1,0 +1,5 @@
+{{define "content"}}
+<h1>Posts tagged “{{.Tag}}”</h1>
+{{template "post-list" .Posts}}
+<p><a href="/blog">← All posts</a></p>
+{{end}}

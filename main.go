@@ -2,26 +2,56 @@ package main
 
 import (
 	"bytes"
+	"database/sql"
+	"errors"
+	"flag"
 	"html/template"
 	"log"
 	"net/http"
 )
 
 type app struct {
+	db    *sql.DB
+	dev   bool // dev mode shows drafts
 	pages map[string]*template.Template
 }
 
 type pageData struct {
 	Title string
+	Posts []Post // for /blog and /tags/{tag}
+	Post  *Post  // for /blog/{slug}
+	Tag   string // for /tags/{tag}
 }
 
 func main() {
-	a := &app{pages: loadPages("home", "about", "404")}
+	dev := flag.Bool("dev", false, "show draft posts")
+	flag.Parse()
+
+	db, err := openDB("data/site.db")
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer db.Close()
+
+	n, err := loadPosts(db, "content/posts")
+	if err != nil {
+		log.Fatal(err)
+	}
+	log.Printf("loaded %d posts (dev mode: %v)", n, *dev)
+
+	a := &app{
+		db:    db,
+		dev:   *dev,
+		pages: loadPages("home", "about", "404", "blog", "post", "tag"),
+	}
 
 	mux := http.NewServeMux()
 	mux.Handle("GET /static/", http.StripPrefix("/static/", http.FileServer(http.Dir("static"))))
 	mux.HandleFunc("GET /{$}", a.page("home", "Home"))
 	mux.HandleFunc("GET /about", a.page("about", "About"))
+	mux.HandleFunc("GET /blog", a.blogList)
+	mux.HandleFunc("GET /blog/{slug}", a.blogPost)
+	mux.HandleFunc("GET /tags/{tag}", a.tagPage)
 	mux.HandleFunc("/", a.notFound) // anything that didn't match above
 
 	log.Println("listening on http://localhost:8080")
@@ -47,8 +77,53 @@ func (a *app) page(name, title string) http.HandlerFunc {
 	}
 }
 
+// GET /blog: every post, newest first.
+func (a *app) blogList(w http.ResponseWriter, r *http.Request) {
+	posts, err := allPosts(a.db, a.dev)
+	if err != nil {
+		a.serverError(w, err)
+		return
+	}
+	a.render(w, http.StatusOK, "blog", pageData{Title: "Blog", Posts: posts})
+}
+
+// GET /blog/{slug}: one post, or 404.
+func (a *app) blogPost(w http.ResponseWriter, r *http.Request) {
+	post, err := postBySlug(a.db, a.dev, r.PathValue("slug"))
+	if errors.Is(err, sql.ErrNoRows) {
+		a.notFound(w, r)
+		return
+	}
+	if err != nil {
+		a.serverError(w, err)
+		return
+	}
+	a.render(w, http.StatusOK, "post", pageData{Title: post.Title, Post: post})
+}
+
+// GET /tags/{tag}: every post with that tag, or 404 if there are none.
+func (a *app) tagPage(w http.ResponseWriter, r *http.Request) {
+	tag := r.PathValue("tag")
+	posts, err := postsByTag(a.db, a.dev, tag)
+	if err != nil {
+		a.serverError(w, err)
+		return
+	}
+	if len(posts) == 0 {
+		a.notFound(w, r)
+		return
+	}
+	a.render(w, http.StatusOK, "tag", pageData{Title: "Tag: " + tag, Posts: posts, Tag: tag})
+}
+
 func (a *app) notFound(w http.ResponseWriter, r *http.Request) {
 	a.render(w, http.StatusNotFound, "404", pageData{Title: "Not found"})
+}
+
+// Log the real error, show the visitor a generic one.
+func (a *app) serverError(w http.ResponseWriter, err error) {
+	log.Println("server error:", err)
+	http.Error(w, "something went wrong", http.StatusInternalServerError)
 }
 
 // Render into a buffer first, so a template error doesn't send a half-written page.

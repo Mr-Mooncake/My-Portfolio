@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/yuin/goldmark"
+	highlighting "github.com/yuin/goldmark-highlighting/v2"
 	"github.com/yuin/goldmark/extension"
 	"go.yaml.in/yaml/v3"
 )
@@ -26,7 +27,10 @@ type Post struct {
 }
 
 // One shared renderer. GFM adds tables, strikethrough and autolinks.
-var markdown = goldmark.New(goldmark.WithExtensions(extension.GFM))
+var markdown = goldmark.New(goldmark.WithExtensions(
+	extension.GFM,
+	highlighting.NewHighlighting(highlighting.WithStyle("github")),
+))
 
 // parsePost reads one .md file, splits off the frontmatter, and renders the body.
 func parsePost(path string) (*Post, error) {

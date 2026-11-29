@@ -22,3 +22,11 @@ body {
 a { color: var(--accent); }
 .logo { font-weight: 700; text-decoration: none; color: var(--fg); }
 .site-footer { color: var(--muted); font-size: .9rem; }
+/* Blog */
+.post-list { list-style: none; padding: 0; }
+.post-list li { margin-bottom: 1.5rem; }
+.post-list li > a { font-size: 1.2rem; font-weight: 600; }
+.post-list p { margin: .25rem 0; }
+.meta { color: var(--muted); font-size: .9rem; }
+.draft { font-size: .75rem; background: #fde68a; color: #1a1a1a; padding: 0 .4rem; border-radius: 4px; vertical-align: middle; }
+.post pre { padding: 1rem; overflow-x: auto; border-radius: 6px; border: 1px solid #ddd; }

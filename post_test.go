@@ -18,7 +18,7 @@ func TestParsePost(t *testing.T) {
 	if post.Date.Format("2006-01-02") != "2026-11-23" {
 		t.Errorf("date = %v, want 2026-11-23", post.Date)
 	}
-	for _, want := range []string{"<h2", "<strong>bold</strong>", "<pre><code"} {
+	for _, want := range []string{"<h2", "<strong>bold</strong>", "<pre"} {
 		if !strings.Contains(string(post.HTML), want) {
 			t.Errorf("rendered HTML is missing %s", want)
 		}
