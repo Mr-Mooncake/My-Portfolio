@@ -1,8 +1,10 @@
 :root {
-  --bg: #fafafa;
-  --fg: #1a1a1a;
-  --muted: #666;
-  --accent: #007d9c;
+  color-scheme: dark; /* dark scrollbars and form controls */
+  --bg: #0f1419;
+  --fg: #e6e6e6;
+  --muted: #9aa4ad;
+  --accent: #4fc3dc;
+  --line: #2a333b;
 }
 * { box-sizing: border-box; }
 body {
@@ -29,4 +31,4 @@ a { color: var(--accent); }
 .post-list p { margin: .25rem 0; }
 .meta { color: var(--muted); font-size: .9rem; }
 .draft { font-size: .75rem; background: #fde68a; color: #1a1a1a; padding: 0 .4rem; border-radius: 4px; vertical-align: middle; }
-.post pre { padding: 1rem; overflow-x: auto; border-radius: 6px; border: 1px solid #ddd; }
+.post pre { padding: 1rem; overflow-x: auto; border-radius: 6px; border: 1px solid var(--line); }
