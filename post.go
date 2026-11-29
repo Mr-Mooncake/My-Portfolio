@@ -29,7 +29,7 @@ type Post struct {
 // One shared renderer. GFM adds tables, strikethrough and autolinks.
 var markdown = goldmark.New(goldmark.WithExtensions(
 	extension.GFM,
-	highlighting.NewHighlighting(highlighting.WithStyle("github")),
+	highlighting.NewHighlighting(highlighting.WithStyle("dracula")),
 ))
 
 // parsePost reads one .md file, splits off the frontmatter, and renders the body.
