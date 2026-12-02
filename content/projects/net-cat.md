@@ -3,6 +3,7 @@ title: "Net-Cat"
 summary: "A group chat server in Go that recreates NetCat: up to 10 people connect with nc, pick a name, and chat with timestamps and history."
 stack: [go, tcp, concurrency]
 repo: "https://github.com/Mr-Mooncake/net-cat"
+image: "/static/img/projects/net-cat.png"
 weight: 2
 ---
 

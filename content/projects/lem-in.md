@@ -3,6 +3,7 @@ title: "Lem-In"
 summary: "A Go program that moves a colony of ants through a maze of rooms in the fewest turns, using a min-cost flow to pick routes that never share a room."
 stack: [go, algorithms, graphs]
 repo: "https://github.com/Mr-Mooncake/lem-in"
+image: "/static/img/projects/lem-in.png"
 weight: 2
 ---
 
