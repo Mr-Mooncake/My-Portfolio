@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/alecthomas/chroma/v2"
 	"github.com/yuin/goldmark"
 	highlighting "github.com/yuin/goldmark-highlighting/v2"
 	"github.com/yuin/goldmark/extension"
@@ -26,10 +27,21 @@ type Post struct {
 	HTML    template.HTML `yaml:"-"` // the rendered body
 }
 
+// Code blocks use a custom Chroma style with only the site's three colors:
+// light pink text on black, bold pink keywords and functions, pink strings,
+// and italic comments.
+var codeStyle = chroma.MustNewStyle("site-palette", chroma.StyleEntries{
+	chroma.Background:    "#e19cbb bg:#0d1216",
+	chroma.Keyword:       "bold #fe007f",
+	chroma.NameFunction:  "bold #fe007f",
+	chroma.LiteralString: "#fe007f",
+	chroma.Comment:       "italic",
+})
+
 // One shared renderer. GFM adds tables, strikethrough and autolinks.
 var markdown = goldmark.New(goldmark.WithExtensions(
 	extension.GFM,
-	highlighting.NewHighlighting(highlighting.WithStyle("dracula")),
+	highlighting.NewHighlighting(highlighting.WithCustomStyle(codeStyle)),
 ))
 
 // parsePost reads one .md file, splits off the frontmatter, and renders the body.

@@ -2,6 +2,7 @@ package main
 
 import (
 	"database/sql"
+	"errors"
 	"fmt"
 	"html/template"
 	"os"
@@ -238,4 +239,28 @@ func allProjects(db *sql.DB) ([]Project, error) {
 		projects = append(projects, p)
 	}
 	return projects, rows.Err()
+}
+
+// checkProjectPosts makes sure every project has a blog post with the same slug,
+// because each card's title links to /blog/{slug}. In dev mode a draft post
+// counts; otherwise the post must be published, or the link would 404.
+func checkProjectPosts(db *sql.DB, dev bool) error {
+	projects, err := allProjects(db)
+	if err != nil {
+		return err
+	}
+	var missing []string
+	for _, p := range projects {
+		_, err := postBySlug(db, dev, p.Slug)
+		if errors.Is(err, sql.ErrNoRows) {
+			missing = append(missing, "content/posts/"+p.Slug+".md")
+		} else if err != nil {
+			return err
+		}
+	}
+	if len(missing) > 0 {
+		return fmt.Errorf("every project needs a published blog post with the same slug; missing: %s",
+			strings.Join(missing, ", "))
+	}
+	return nil
 }

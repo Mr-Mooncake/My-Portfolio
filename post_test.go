@@ -6,7 +6,7 @@ import (
 )
 
 func TestParsePost(t *testing.T) {
-	post, err := parsePost("content/posts/hello-world.md")
+	post, err := parsePost("testdata/posts/hello-world.md")
 	if err != nil {
 		t.Fatal(err)
 	}

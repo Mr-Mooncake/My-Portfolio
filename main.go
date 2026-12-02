@@ -45,6 +45,9 @@ func main() {
 		log.Fatal(err)
 	}
 	log.Printf("loaded %d projects", n)
+	if err := checkProjectPosts(db, *dev); err != nil {
+		log.Fatal(err)
+	}
 
 	a := &app{
 		db:    db,

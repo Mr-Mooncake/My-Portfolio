@@ -3,7 +3,9 @@ package main
 import (
 	"database/sql"
 	"errors"
+	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -15,7 +17,7 @@ func testDB(t *testing.T) *sql.DB {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { db.Close() })
-	n, err := loadPosts(db, "content/posts")
+	n, err := loadPosts(db, "testdata/posts")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -28,7 +30,7 @@ func testDB(t *testing.T) *sql.DB {
 func TestLoadPostsTwice(t *testing.T) {
 	db := testDB(t)
 	// A second load must not fail on duplicate slugs or tags.
-	if _, err := loadPosts(db, "content/posts"); err != nil {
+	if _, err := loadPosts(db, "testdata/posts"); err != nil {
 		t.Fatal("second load:", err)
 	}
 }
@@ -113,15 +115,6 @@ func TestLoadProjects(t *testing.T) {
 		}
 	}
 
-	// minimal-test has weight 99, so it comes last, and its empty stack stays nil.
-	last := projects[len(projects)-1]
-	if last.Slug != "minimal-test" {
-		t.Errorf("last project = %s, want minimal-test", last.Slug)
-	}
-	if last.Stack != nil {
-		t.Errorf("minimal-test stack = %v, want nil", last.Stack)
-	}
-
 	// The stack round-trips through the comma-separated column.
 	for _, p := range projects {
 		if p.Slug == "my-zi-space" {
@@ -129,5 +122,61 @@ func TestLoadProjects(t *testing.T) {
 				t.Errorf("my-zi-space stack = %v, want [go sqlite html css]", p.Stack)
 			}
 		}
+	}
+
+	// The test-only project has no stack, and it must come back as nil, not [""].
+	if _, err := loadProjects(db, "testdata/projects"); err != nil {
+		t.Fatal(err)
+	}
+	minimal, err := allProjects(db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(minimal) != 1 || minimal[0].Slug != "minimal-test" || minimal[0].Stack != nil {
+		t.Errorf("testdata projects = %+v, want only minimal-test with a nil stack", minimal)
+	}
+}
+
+// Every project needs a blog post with the same slug, published unless in dev mode.
+func TestCheckProjectPosts(t *testing.T) {
+	db := testDB(t) // posts: hello-world (published) and draft-test (draft)
+
+	dir := t.TempDir()
+	write := func(slug string) {
+		t.Helper()
+		body := "---\ntitle: \"" + slug + "\"\nsummary: \"test\"\n---\n"
+		if err := os.WriteFile(filepath.Join(dir, slug+".md"), []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	// A project whose post is published passes in both modes.
+	write("hello-world")
+	if _, err := loadProjects(db, dir); err != nil {
+		t.Fatal(err)
+	}
+	if err := checkProjectPosts(db, false); err != nil {
+		t.Errorf("published post: unexpected error: %v", err)
+	}
+
+	// A project whose post is a draft only passes in dev mode.
+	write("draft-test")
+	if _, err := loadProjects(db, dir); err != nil {
+		t.Fatal(err)
+	}
+	if err := checkProjectPosts(db, false); err == nil || !strings.Contains(err.Error(), "draft-test") {
+		t.Errorf("draft post outside dev: want an error naming draft-test, got %v", err)
+	}
+	if err := checkProjectPosts(db, true); err != nil {
+		t.Errorf("draft post in dev: unexpected error: %v", err)
+	}
+
+	// A project with no post at all fails.
+	write("no-post")
+	if _, err := loadProjects(db, dir); err != nil {
+		t.Fatal(err)
+	}
+	if err := checkProjectPosts(db, true); err == nil || !strings.Contains(err.Error(), "content/posts/no-post.md") {
+		t.Errorf("missing post: want an error naming content/posts/no-post.md, got %v", err)
 	}
 }

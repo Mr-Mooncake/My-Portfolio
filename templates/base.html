@@ -4,17 +4,23 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{{.Title}} · Hussain Tammam</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Ropa+Sans&display=swap">
   <link rel="stylesheet" href="/static/css/style.css">
 </head>
 <body>
+<div class="rain-bg" aria-hidden="true"></div>
 <div class="page">
   <header class="site-header">
-    <a class="logo" href="/">Hussain Tammam</a>
-    <nav>
-      <a href="/">Home</a>
-      <a href="/projects">Projects</a>
-      <a href="/blog">Blog</a>
-      <a href="/about">About</a>
+    {{/* Nav buttons: style from Uiverse.io by faizanullah1999. The page whose
+         title matches gets aria-current, which keeps its button highlighted.
+         Home sits on the left; the rest are pushed to the right. */}}
+    <nav aria-label="Main">
+      <span class="button-borders nav-home"><a class="primary-button" href="/"{{if eq .Title "Home"}} aria-current="page"{{end}}>Home</a></span>
+      <span class="button-borders"><a class="primary-button" href="/projects"{{if eq .Title "Projects"}} aria-current="page"{{end}}>Projects</a></span>
+      <span class="button-borders"><a class="primary-button" href="/blog"{{if eq .Title "Blog"}} aria-current="page"{{end}}>Blog</a></span>
+      <span class="button-borders"><a class="primary-button" href="/about"{{if eq .Title "About"}} aria-current="page"{{end}}>About</a></span>
     </nav>
   </header>
 

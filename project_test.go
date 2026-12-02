@@ -31,7 +31,7 @@ func TestParseProjectFull(t *testing.T) {
 }
 
 func TestParseProjectMinimal(t *testing.T) {
-	p, err := parseProject("content/projects/minimal-test.md")
+	p, err := parseProject("testdata/projects/minimal-test.md")
 	if err != nil {
 		t.Fatal(err)
 	}

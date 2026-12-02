@@ -7,7 +7,7 @@
   <li class="card">
     {{with .Image}}<img src="{{.}}" alt="" loading="lazy">{{end}}
     <div class="card-body">
-      <h2>{{.Title}}</h2>
+      <h2><a href="/blog/{{.Slug}}">{{.Title}}</a></h2> {{/* every project has a post with the same slug */}}
       <p>{{.Summary}}</p>
       {{with .Stack}}
       <ul class="stack">
