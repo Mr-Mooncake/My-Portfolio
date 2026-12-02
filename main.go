@@ -1,31 +1,44 @@
 package main
 
 import (
-	"bytes"
+	"cmp"
+	"context"
 	"database/sql"
 	"errors"
 	"flag"
 	"html/template"
 	"log"
 	"net/http"
+	"os"
+	"os/signal"
+	"strings"
+	"sync"
+	"syscall"
+	"time"
+)
+
+const (
+	siteName        = "Hussain Tammam"
+	siteDescription = "Hussain Tammam: cybersecurity graduate and Go developer. " +
+		"Projects, and a blog about building fast, simple, secure web apps."
 )
 
 type app struct {
-	db    *sql.DB
-	dev   bool // dev mode shows drafts
-	pages map[string]*template.Template
-}
+	db      *sql.DB
+	dev     bool   // dev mode shows drafts and reloads templates on every request
+	baseURL string // e.g. https://example.com, no trailing slash; used for absolute links
+	pages   map[string]*template.Template
 
-type pageData struct {
-	Title    string
-	Posts    []Post    // for /blog and /tags/{tag}
-	Post     *Post     // for /blog/{slug}
-	Tag      string    // for /tags/{tag}
-	Projects []Project // for /projects
+	assetMu  sync.Mutex
+	assetURL map[string]string // "css/style.css" -> "/static/css/style.css?v=<hash>"
 }
 
 func main() {
-	dev := flag.Bool("dev", false, "show draft posts")
+	dev := flag.Bool("dev", false, "show draft posts and reload templates on every request")
+	// Hosts like Fly.io and Railway tell the app which port to use in $PORT.
+	addr := flag.String("addr", ":"+cmp.Or(os.Getenv("PORT"), "8080"), "address to listen on")
+	baseURL := flag.String("base-url", cmp.Or(os.Getenv("SITE_URL"), "http://localhost:8080"),
+		"public address of the site, used in the RSS feed, sitemap and link previews")
 	flag.Parse()
 
 	db, err := openDB("data/site.db")
@@ -49,118 +62,87 @@ func main() {
 		log.Fatal(err)
 	}
 
-	a := &app{
-		db:    db,
-		dev:   *dev,
-		pages: loadPages("home", "about", "404", "blog", "post", "tag", "projects"),
+	a, err := newApp(db, *dev, *baseURL)
+	if err != nil {
+		log.Fatal(err)
 	}
 
+	// Timeouts stop slow or stuck clients from holding connections open forever.
+	srv := &http.Server{
+		Addr:              *addr,
+		Handler:           a.routes(),
+		ReadHeaderTimeout: 5 * time.Second,
+		ReadTimeout:       10 * time.Second,
+		WriteTimeout:      30 * time.Second,
+		IdleTimeout:       2 * time.Minute,
+	}
+	go func() {
+		log.Printf("listening on %s (site URL %s)", *addr, a.baseURL)
+		if err := srv.ListenAndServe(); !errors.Is(err, http.ErrServerClosed) {
+			log.Fatal(err)
+		}
+	}()
+
+	// Wait for Ctrl+C, or SIGTERM from a host restarting the app, then let
+	// requests that are still running finish before closing the database.
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	<-ctx.Done()
+	log.Println("shutting down")
+	shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	if err := srv.Shutdown(shutdownCtx); err != nil {
+		log.Println("shutdown:", err)
+	}
+}
+
+// pageNames are the templates in templates/, one per page.
+var pageNames = []string{"home", "about", "404", "blog", "post", "tag", "projects", "search"}
+
+func newApp(db *sql.DB, dev bool, baseURL string) (*app, error) {
+	a := &app{
+		db:       db,
+		dev:      dev,
+		baseURL:  strings.TrimSuffix(baseURL, "/"),
+		pages:    make(map[string]*template.Template),
+		assetURL: make(map[string]string),
+	}
+	for _, name := range pageNames {
+		t, err := a.parsePage(name)
+		if err != nil {
+			return nil, err
+		}
+		a.pages[name] = t
+	}
+	return a, nil
+}
+
+func (a *app) routes() http.Handler {
 	mux := http.NewServeMux()
-	mux.Handle("GET /static/", http.StripPrefix("/static/", http.FileServer(http.Dir("static"))))
-	mux.HandleFunc("GET /{$}", a.page("home", "Home"))
-	mux.HandleFunc("GET /about", a.page("about", "About"))
+	mux.Handle("GET /static/", a.static("static"))
+	mux.HandleFunc("GET /{$}", a.page("home", "Home", "home", siteDescription))
+	mux.HandleFunc("GET /about", a.page("about", "About", "about",
+		"About Hussain Tammam: cybersecurity graduate from Bahrain, networking and infrastructure, now learning full stack development."))
 	mux.HandleFunc("GET /blog", a.blogList)
 	mux.HandleFunc("GET /blog/{slug}", a.blogPost)
 	mux.HandleFunc("GET /tags/{tag}", a.tagPage)
 	mux.HandleFunc("GET /projects", a.projectList)
+	mux.HandleFunc("GET /search", a.search)
+	mux.HandleFunc("GET /api/search", a.apiSearch)
+	mux.HandleFunc("GET /feed.xml", a.feed)
+	mux.HandleFunc("GET /sitemap.xml", a.sitemap)
+	mux.HandleFunc("GET /robots.txt", a.robots)
 	mux.HandleFunc("/", a.notFound) // anything that didn't match above
-
-	log.Println("listening on http://localhost:8080")
-	log.Fatal(http.ListenAndServe(":8080", mux))
+	return securityHeaders(mux)
 }
 
-// Each page gets its own template set: base.html + that page.
-// That way every page can define its own "content" block.
-func loadPages(names ...string) map[string]*template.Template {
-	pages := make(map[string]*template.Template)
-	for _, name := range names {
-		pages[name] = template.Must(template.ParseFiles(
-			"templates/base.html",
-			"templates/"+name+".html",
-		))
-	}
-	return pages
-}
-
-func (a *app) page(name, title string) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
-		a.render(w, http.StatusOK, name, pageData{Title: title})
-	}
-}
-
-// GET /blog: every post, newest first.
-func (a *app) blogList(w http.ResponseWriter, r *http.Request) {
-	posts, err := allPosts(a.db, a.dev)
-	if err != nil {
-		a.serverError(w, err)
-		return
-	}
-	a.render(w, http.StatusOK, "blog", pageData{Title: "Blog", Posts: posts})
-}
-
-// GET /blog/{slug}: one post, or 404.
-func (a *app) blogPost(w http.ResponseWriter, r *http.Request) {
-	post, err := postBySlug(a.db, a.dev, r.PathValue("slug"))
-	if errors.Is(err, sql.ErrNoRows) {
-		a.notFound(w, r)
-		return
-	}
-	if err != nil {
-		a.serverError(w, err)
-		return
-	}
-	a.render(w, http.StatusOK, "post", pageData{Title: post.Title, Post: post})
-}
-
-// GET /tags/{tag}: every post with that tag, or 404 if there are none.
-func (a *app) tagPage(w http.ResponseWriter, r *http.Request) {
-	tag := r.PathValue("tag")
-	posts, err := postsByTag(a.db, a.dev, tag)
-	if err != nil {
-		a.serverError(w, err)
-		return
-	}
-	if len(posts) == 0 {
-		a.notFound(w, r)
-		return
-	}
-	a.render(w, http.StatusOK, "tag", pageData{Title: "Tag: " + tag, Posts: posts, Tag: tag})
-}
-
-// GET /projects: every project as a card, lowest weight first.
-func (a *app) projectList(w http.ResponseWriter, r *http.Request) {
-	projects, err := allProjects(a.db)
-	if err != nil {
-		a.serverError(w, err)
-		return
-	}
-	a.render(w, http.StatusOK, "projects", pageData{Title: "Projects", Projects: projects})
-}
-
-func (a *app) notFound(w http.ResponseWriter, r *http.Request) {
-	a.render(w, http.StatusNotFound, "404", pageData{Title: "Not found"})
-}
-
-// Log the real error, show the visitor a generic one.
-func (a *app) serverError(w http.ResponseWriter, err error) {
-	log.Println("server error:", err)
-	http.Error(w, "something went wrong", http.StatusInternalServerError)
-}
-
-// Render into a buffer first, so a template error doesn't send a half-written page.
-func (a *app) render(w http.ResponseWriter, status int, name string, data pageData) {
-	t, ok := a.pages[name]
-	if !ok {
-		http.Error(w, "page not found: "+name, http.StatusInternalServerError)
-		return
-	}
-	var buf bytes.Buffer
-	if err := t.ExecuteTemplate(&buf, "base", data); err != nil {
-		log.Println("template error:", err)
-		http.Error(w, "something went wrong", http.StatusInternalServerError)
-		return
-	}
-	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	w.WriteHeader(status)
-	buf.WriteTo(w)
+// securityHeaders adds headers that tell browsers to be stricter with the site.
+func securityHeaders(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		h := w.Header()
+		h.Set("X-Content-Type-Options", "nosniff")                  // trust our Content-Type, don't guess
+		h.Set("Referrer-Policy", "strict-origin-when-cross-origin") // other sites see only the domain
+		h.Set("X-Frame-Options", "DENY")                            // no one can put the site in an iframe
+		next.ServeHTTP(w, r)
+	})
 }

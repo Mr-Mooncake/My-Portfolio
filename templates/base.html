@@ -4,23 +4,76 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{{.Title}} · Hussain Tammam</title>
+  <meta name="description" content="{{.Description}}">
+  <link rel="canonical" href="{{.URL}}">
+  {{if .NoIndex}}<meta name="robots" content="noindex">{{end}}
+
+  {{/* Open Graph: the title, text and image that Discord, LinkedIn, WhatsApp
+       and others show when someone shares a link to this page. */}}
+  <meta property="og:site_name" content="Hussain Tammam">
+  <meta property="og:title" content="{{if eq .Nav "home"}}Hussain Tammam{{else}}{{.Title}}{{end}}">
+  <meta property="og:description" content="{{.Description}}">
+  <meta property="og:url" content="{{.URL}}">
+  {{with .Post}}
+  <meta property="og:type" content="article">
+  <meta property="article:published_time" content="{{.Date.Format "2006-01-02"}}">
+  {{range .Tags}}<meta property="article:tag" content="{{.}}">{{end}}
+  {{else}}
+  <meta property="og:type" content="website">
+  {{end}}
+  {{with .Image}}
+  <meta property="og:image" content="{{.}}">
+  <meta name="twitter:card" content="summary_large_image">
+  {{else}}
+  <meta name="twitter:card" content="summary">
+  {{end}}
+
+  <link rel="alternate" type="application/rss+xml" title="Hussain Tammam · Blog" href="/feed.xml">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Ropa+Sans&display=swap">
-  <link rel="stylesheet" href="/static/css/style.css?v=2">
+  {{/* asset adds ?v=<hash of the file>, so browsers fetch the file again only when it changes. */}}
+  <link rel="stylesheet" href="{{asset "css/style.css"}}">
+  <script src="{{asset "js/search.js"}}" defer></script>
 </head>
 <body>
 <div class="rain-bg" aria-hidden="true"></div>
 <div class="page">
   <header class="site-header">
-    {{/* Nav buttons: style from Uiverse.io by faizanullah1999. The page whose
-         title matches gets aria-current, which keeps its button highlighted.
-         Home sits on the left; the rest are pushed to the right. */}}
+    {{/* Nav buttons: style from Uiverse.io by faizanullah1999. The button for the
+         current section (pageData.Nav) gets aria-current, which keeps it highlighted.
+         Home sits on the left, search in the middle, the rest on the right. */}}
     <nav aria-label="Main">
-      <span class="button-borders nav-home"><a class="primary-button" href="/"{{if eq .Title "Home"}} aria-current="page"{{end}}>Home</a></span>
-      <span class="button-borders"><a class="primary-button" href="/projects"{{if eq .Title "Projects"}} aria-current="page"{{end}}>Projects</a></span>
-      <span class="button-borders"><a class="primary-button" href="/blog"{{if eq .Title "Blog"}} aria-current="page"{{end}}>Blog</a></span>
-      <span class="button-borders"><a class="primary-button" href="/about"{{if eq .Title "About"}} aria-current="page"{{end}}>About</a></span>
+      <span class="button-borders nav-home"><a class="primary-button" href="/"{{if eq .Nav "home"}} aria-current="page"{{end}}>Home</a></span>
+      {{/* From Uiverse.io by satyamchaudharydev - https://uiverse.io/satyamchaudharydev/slippery-parrot-22
+           MIT License, Copyright (c) satyamchaudharydev (satyam)
+           Search bar, in the middle of the nav. Sends GET /search?q=...; with
+           JavaScript on, static/js/search.js also shows results while you type.
+           The id is "site-search", not "search", so a post heading called
+           "Search" (which gets id="search") can't clash with it. */}}
+      <form class="search-form" action="/search" method="get" role="search">
+        <label for="site-search">
+          <input required autocomplete="off" placeholder="search posts" id="site-search" name="q" type="search" maxlength="100" aria-label="Search posts">
+          <div class="search-icon" aria-hidden="true">
+            <svg stroke-width="2" stroke="currentColor" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" class="search-swap-on">
+              <path d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" stroke-linejoin="round" stroke-linecap="round"></path>
+            </svg>
+            <svg stroke-width="2" stroke="currentColor" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" class="search-swap-off">
+              <path d="M10 19l-7-7m0 0l7-7m-7 7h18" stroke-linejoin="round" stroke-linecap="round"></path>
+            </svg>
+          </div>
+          <button type="reset" class="search-close" aria-label="Clear search">
+            <svg viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+              <path clip-rule="evenodd" d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z" fill-rule="evenodd"></path>
+            </svg>
+          </button>
+        </label>
+      </form>
+      <span class="nav-right">
+        <span class="button-borders"><a class="primary-button" href="/projects"{{if eq .Nav "projects"}} aria-current="page"{{end}}>Projects</a></span>
+        <span class="button-borders"><a class="primary-button" href="/blog"{{if eq .Nav "blog"}} aria-current="page"{{end}}>Blog</a></span>
+        <span class="button-borders"><a class="primary-button" href="/about"{{if eq .Nav "about"}} aria-current="page"{{end}}>About</a></span>
+      </span>
     </nav>
   </header>
 
@@ -29,13 +82,13 @@
   </main>
 
   <footer class="site-footer">
-    <p>© 2026 Hussain Tammam · <a href="https://github.com/Mr-Mooncake">GitHub</a></p>
+    <p>© 2026 Hussain Tammam · <a href="https://github.com/Mr-Mooncake">GitHub</a> · <a href="/feed.xml">RSS</a></p>
   </footer>
 </div>
 </body>
 </html>{{end}}
 
-{{/* Shared list used by blog.html and tag.html. Call it with a []Post. */}}
+{{/* Shared list used by blog.html, tag.html and search.html. Call it with a []Post. */}}
 {{define "post-list"}}
 <ul class="post-list">
   {{range .}}
@@ -43,6 +96,7 @@
     <a href="/blog/{{.Slug}}">{{.Title}}</a>{{if .Draft}} <span class="draft">draft</span>{{end}}
     <p class="meta">
       <time datetime="{{.Date.Format "2006-01-02"}}">{{.Date.Format "Jan 2, 2006"}}</time>
+      · {{.ReadingMinutes}} min read
       {{range .Tags}} · <a href="/tags/{{.}}">#{{.}}</a>{{end}}
     </p>
     {{with .Summary}}<p>{{.}}</p>{{end}}

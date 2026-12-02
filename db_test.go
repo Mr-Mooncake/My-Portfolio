@@ -86,16 +86,15 @@ func TestLoadProjects(t *testing.T) {
 	}
 	defer db.Close()
 
-	n, err := loadProjects(db, "content/projects")
+	n, err := loadProjects(db, "testdata/projects")
 	if err != nil {
 		t.Fatal(err)
 	}
-	files, _ := filepath.Glob("content/projects/*.md")
-	if n != len(files) {
-		t.Fatalf("loaded %d projects, want %d (one per file)", n, len(files))
+	if n != 2 {
+		t.Fatalf("loaded %d projects, want 2", n)
 	}
 	// Loading twice must not fail on duplicate slugs.
-	if _, err := loadProjects(db, "content/projects"); err != nil {
+	if _, err := loadProjects(db, "testdata/projects"); err != nil {
 		t.Fatal("second load:", err)
 	}
 
@@ -103,37 +102,116 @@ func TestLoadProjects(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(projects) != n {
-		t.Fatalf("got %d projects, want %d", len(projects), n)
+	// Lowest weight first: full-test (1) before minimal-test (99).
+	if len(projects) != 2 || projects[0].Slug != "full-test" || projects[1].Slug != "minimal-test" {
+		t.Fatalf("projects = %+v, want full-test then minimal-test", projects)
 	}
-
-	// Lowest weight first, and ties sorted by title.
-	for i := 1; i < len(projects); i++ {
-		a, b := projects[i-1], projects[i]
-		if a.Weight > b.Weight || (a.Weight == b.Weight && a.Title > b.Title) {
-			t.Errorf("%s (weight %d) is listed before %s (weight %d)", a.Slug, a.Weight, b.Slug, b.Weight)
-		}
-	}
-
 	// The stack round-trips through the comma-separated column.
-	for _, p := range projects {
-		if p.Slug == "my-portfolio" {
-			if len(p.Stack) != 4 || p.Stack[1] != "sqlite" {
-				t.Errorf("my-portfolio stack = %v, want [go sqlite html css]", p.Stack)
-			}
-		}
+	if s := projects[0].Stack; len(s) != 4 || s[1] != "sqlite" {
+		t.Errorf("full-test stack = %v, want [go sqlite html css]", s)
+	}
+	// A project with no stack must come back as nil, not [""].
+	if projects[1].Stack != nil {
+		t.Errorf("minimal-test stack = %q, want nil", projects[1].Stack)
 	}
 
-	// The test-only project has no stack, and it must come back as nil, not [""].
-	if _, err := loadProjects(db, "testdata/projects"); err != nil {
-		t.Fatal(err)
+	img, err := projectImage(db, "full-test")
+	if err != nil || img != "/static/img/projects/full-test.png" {
+		t.Errorf("projectImage(full-test) = %q, %v", img, err)
 	}
-	minimal, err := allProjects(db)
+	if img, err := projectImage(db, "no-such-project"); err != nil || img != "" {
+		t.Errorf("projectImage(no-such-project) = %q, %v, want empty", img, err)
+	}
+}
+
+// The real content must load: every post and project parses, and every
+// project has a published post. This is what the server checks on startup,
+// so a broken file fails here (and in CI) before it fails in production.
+func TestContentIsValid(t *testing.T) {
+	db, err := openDB(t.TempDir() + "/test.db")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(minimal) != 1 || minimal[0].Slug != "minimal-test" || minimal[0].Stack != nil {
-		t.Errorf("testdata projects = %+v, want only minimal-test with a nil stack", minimal)
+	defer db.Close()
+	if _, err := loadPosts(db, "content/posts"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := loadProjects(db, "content/projects"); err != nil {
+		t.Fatal(err)
+	}
+	if err := checkProjectPosts(db, false); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// Opening an older database must work: the index tables are rebuilt with the
+// current columns, and view counts are kept.
+func TestOpenDBUpgradesOldSchema(t *testing.T) {
+	path := t.TempDir() + "/old.db"
+	old, err := sql.Open("sqlite", path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = old.Exec(`
+		CREATE TABLE posts (slug TEXT PRIMARY KEY, title TEXT NOT NULL, date TEXT NOT NULL,
+		                    summary TEXT NOT NULL DEFAULT '', draft INTEGER NOT NULL DEFAULT 0, html TEXT NOT NULL);
+		CREATE TABLE page_views (slug TEXT PRIMARY KEY, views INTEGER NOT NULL DEFAULT 0);
+		INSERT INTO page_views VALUES ('hello-world', 41);`)
+	old.Close()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	db, err := openDB(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	if _, err := loadPosts(db, "testdata/posts"); err != nil {
+		t.Fatal("load into upgraded database:", err)
+	}
+	if n, err := countView(db, "hello-world"); err != nil || n != 42 {
+		t.Errorf("views after upgrade = %d, %v, want 42 (41 kept + 1)", n, err)
+	}
+}
+
+func TestViewCounts(t *testing.T) {
+	db := testDB(t)
+	if n, err := viewCount(db, "hello-world"); err != nil || n != 0 {
+		t.Fatalf("before any views: %d, %v, want 0", n, err)
+	}
+	for want := 1; want <= 3; want++ {
+		if n, err := countView(db, "hello-world"); err != nil || n != want {
+			t.Fatalf("countView = %d, %v, want %d", n, err, want)
+		}
+	}
+	// Reloading the posts (as on every start) must keep the counts.
+	if _, err := loadPosts(db, "testdata/posts"); err != nil {
+		t.Fatal(err)
+	}
+	if n, err := viewCount(db, "hello-world"); err != nil || n != 3 {
+		t.Errorf("after reload: %d, %v, want 3", n, err)
+	}
+}
+
+func TestAllTags(t *testing.T) {
+	db := testDB(t)
+	// draft-test is the only post tagged sqlite, so sqlite only shows in dev mode.
+	tests := []struct {
+		dev  bool
+		want string
+	}{
+		{false, "go,meta"},
+		{true, "go,meta,sqlite"},
+	}
+	for _, tt := range tests {
+		tags, err := allTags(db, tt.dev)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := strings.Join(tags, ","); got != tt.want {
+			t.Errorf("allTags(dev=%v) = %s, want %s", tt.dev, got, tt.want)
+		}
 	}
 }
 
@@ -178,5 +256,42 @@ func TestCheckProjectPosts(t *testing.T) {
 	}
 	if err := checkProjectPosts(db, true); err == nil || !strings.Contains(err.Error(), "content/posts/no-post.md") {
 		t.Errorf("missing post: want an error naming content/posts/no-post.md, got %v", err)
+	}
+}
+
+func TestSearchPosts(t *testing.T) {
+	db := testDB(t)
+	tests := []struct {
+		name  string
+		input string
+		dev   bool
+		want  []string // slugs, newest first
+	}{
+		{"word in title", "hello", false, []string{"hello-world"}},
+		{"any case", "HELLO", false, []string{"hello-world"}},
+		{"start of a word", "pipe", false, []string{"hello-world"}},
+		{"word in body", "println", false, []string{"hello-world"}},
+		{"every word must match", "hello pipeline", false, []string{"hello-world"}},
+		{"draft hidden", "draft", false, nil},
+		{"draft shown in dev", "draft", true, []string{"draft-test"}},
+		{"dev shows both", "test", true, []string{"draft-test", "hello-world"}},
+		{"no match", "kubernetes", false, nil},
+		{"empty", "   ", false, nil},
+		{"FTS5 symbols are plain text", `go" OR -x:`, false, nil},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			posts, err := searchPosts(db, tt.dev, tt.input)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var got []string
+			for _, p := range posts {
+				got = append(got, p.Slug)
+			}
+			if strings.Join(got, ",") != strings.Join(tt.want, ",") {
+				t.Errorf("searchPosts(%q) = %v, want %v", tt.input, got, tt.want)
+			}
+		})
 	}
 }

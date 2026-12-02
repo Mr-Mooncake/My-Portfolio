@@ -1,0 +1,10 @@
+{{define "content"}}
+{{if .Query}}
+<h1>Search: “{{.Query}}”</h1>
+{{if .Posts}}{{template "post-list" .Posts}}{{else}}<p>No posts match “{{.Query}}”.</p>{{end}}
+{{else}}
+<h1>Search</h1>
+<p>Type in the search bar at the top to find posts.</p>
+{{end}}
+<p class="back-link"><a class="cssbuttons-io" href="/blog"><span>← All posts</span></a></p>
+{{end}}

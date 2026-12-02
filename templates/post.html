@@ -5,9 +5,22 @@
     <h1>{{.Title}}{{if .Draft}} <span class="draft">draft</span>{{end}}</h1>
     <p class="meta">
       <time datetime="{{.Date.Format "2006-01-02"}}">{{.Date.Format "January 2, 2006"}}</time>
+      · {{.ReadingMinutes}} min read
+      · {{if eq $.Views 1}}1 view{{else}}{{$.Views}} views{{end}}
       {{range .Tags}} · <a href="/tags/{{.}}">#{{.}}</a>{{end}}
     </p>
   </header>
+  {{/* Table of contents, only for posts with 2 or more h2/h3 headings.
+       h3 entries are indented under their h2. */}}
+  {{if ge (len .TOC) 2}}
+  <nav class="toc" aria-label="Contents">
+    <p class="toc-title">Contents</p>
+    <ol>
+      {{range .TOC}}<li class="toc-h{{.Level}}"><a href="#{{.ID}}">{{.Text}}</a></li>
+      {{end}}
+    </ol>
+  </nav>
+  {{end}}
   {{.HTML}}
 </article>
 {{end}}
