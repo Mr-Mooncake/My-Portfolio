@@ -1,0 +1,29 @@
+{{define "content"}}
+<h1>Projects</h1>
+<p class="lede">Things I've built. Each card links to the code, and to a live demo when there is one.</p>
+
+<ul class="project-grid">
+  {{range .Projects}}
+  <li class="card">
+    {{with .Image}}<img src="{{.}}" alt="" loading="lazy">{{end}}
+    <div class="card-body">
+      <h2>{{.Title}}</h2>
+      <p>{{.Summary}}</p>
+      {{with .Stack}}
+      <ul class="stack">
+        {{range .}}<li>{{.}}</li>{{end}}
+      </ul>
+      {{end}}
+      {{if or .Repo .Demo}}
+      <p class="card-links">
+        {{with .Repo}}<a href="{{.}}">Code</a>{{end}}
+        {{with .Demo}}<a href="{{.}}">Live demo</a>{{end}}
+      </p>
+      {{end}}
+    </div>
+  </li>
+  {{else}}
+  <li>No projects yet.</li>
+  {{end}}
+</ul>
+{{end}}

@@ -31,6 +31,18 @@ CREATE TABLE IF NOT EXISTS post_tags (
 	post_slug TEXT    NOT NULL REFERENCES posts(slug) ON DELETE CASCADE,
 	tag_id    INTEGER NOT NULL REFERENCES tags(id)    ON DELETE CASCADE,
 	PRIMARY KEY (post_slug, tag_id)
+);
+
+CREATE TABLE IF NOT EXISTS projects (
+	slug    TEXT PRIMARY KEY,
+	title   TEXT NOT NULL,
+	summary TEXT NOT NULL,
+	stack   TEXT NOT NULL DEFAULT '', -- comma-separated: "go,sqlite"
+	repo    TEXT NOT NULL DEFAULT '', -- empty when there is no link
+	demo    TEXT NOT NULL DEFAULT '',
+	image   TEXT NOT NULL DEFAULT '',
+	weight  INTEGER NOT NULL DEFAULT 0, -- lower shows first
+	html    TEXT NOT NULL DEFAULT ''
 );`
 
 // openDB opens (or creates) the SQLite file and makes sure the tables exist.
@@ -161,4 +173,69 @@ func postsByTag(db *sql.DB, dev bool, tag string) ([]Post, error) {
 		                JOIN tags t2 ON t2.id = pt2.tag_id
 		                WHERE t2.name = ?)`,
 		tag)
+}
+
+// loadProjects rebuilds the projects table from the Markdown files in dir,
+// the same way loadPosts does for posts.
+func loadProjects(db *sql.DB, dir string) (int, error) {
+	files, err := filepath.Glob(filepath.Join(dir, "*.md"))
+	if err != nil {
+		return 0, err
+	}
+
+	tx, err := db.Begin()
+	if err != nil {
+		return 0, err
+	}
+	defer tx.Rollback() // does nothing if Commit already ran
+
+	if _, err := tx.Exec(`DELETE FROM projects`); err != nil {
+		return 0, err
+	}
+
+	for _, f := range files {
+		p, err := parseProject(f)
+		if err != nil {
+			return 0, err
+		}
+		_, err = tx.Exec(
+			`INSERT INTO projects (slug, title, summary, stack, repo, demo, image, weight, html)
+			 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			p.Slug, p.Title, p.Summary, strings.Join(p.Stack, ","),
+			p.Repo, p.Demo, p.Image, p.Weight, string(p.HTML),
+		)
+		if err != nil {
+			return 0, fmt.Errorf("%s: insert project: %w", f, err)
+		}
+	}
+	return len(files), tx.Commit()
+}
+
+// allProjects returns every project, lowest weight first, then by title.
+func allProjects(db *sql.DB) ([]Project, error) {
+	rows, err := db.Query(`
+		SELECT slug, title, summary, stack, repo, demo, image, weight, html
+		FROM projects
+		ORDER BY weight, title`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var projects []Project
+	for rows.Next() {
+		var p Project
+		var stack, html string
+		err := rows.Scan(&p.Slug, &p.Title, &p.Summary, &stack,
+			&p.Repo, &p.Demo, &p.Image, &p.Weight, &html)
+		if err != nil {
+			return nil, err
+		}
+		if stack != "" {
+			p.Stack = strings.Split(stack, ",")
+		}
+		p.HTML = template.HTML(html)
+		projects = append(projects, p)
+	}
+	return projects, rows.Err()
 }
