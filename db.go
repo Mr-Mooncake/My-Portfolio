@@ -6,7 +6,9 @@ import (
 	"errors"
 	"fmt"
 	"html/template"
+	"io/fs"
 	"os"
+	"path"
 	"path/filepath"
 	"strings"
 	"time"
@@ -102,10 +104,11 @@ func openDB(path string) (*sql.DB, error) {
 	return db, nil
 }
 
-// loadPosts rebuilds the index from the Markdown files in dir.
+// loadPosts rebuilds the index from the Markdown files in dir, a folder in
+// fsys (the embedded files, or the disk in dev mode and tests).
 // The files are the source of truth, so we wipe the tables and refill them.
-func loadPosts(db *sql.DB, dir string) (int, error) {
-	files, err := filepath.Glob(filepath.Join(dir, "*.md"))
+func loadPosts(db *sql.DB, fsys fs.FS, dir string) (int, error) {
+	files, err := fs.Glob(fsys, path.Join(dir, "*.md"))
 	if err != nil {
 		return 0, err
 	}
@@ -121,7 +124,7 @@ func loadPosts(db *sql.DB, dir string) (int, error) {
 	}
 
 	for _, f := range files {
-		p, err := parsePost(f)
+		p, err := parsePost(fsys, f)
 		if err != nil {
 			return 0, err
 		}
@@ -308,8 +311,8 @@ func viewCount(db *sql.DB, slug string) (int, error) {
 
 // loadProjects rebuilds the projects table from the Markdown files in dir,
 // the same way loadPosts does for posts.
-func loadProjects(db *sql.DB, dir string) (int, error) {
-	files, err := filepath.Glob(filepath.Join(dir, "*.md"))
+func loadProjects(db *sql.DB, fsys fs.FS, dir string) (int, error) {
+	files, err := fs.Glob(fsys, path.Join(dir, "*.md"))
 	if err != nil {
 		return 0, err
 	}
@@ -325,7 +328,7 @@ func loadProjects(db *sql.DB, dir string) (int, error) {
 	}
 
 	for _, f := range files {
-		p, err := parseProject(f)
+		p, err := parseProject(fsys, f)
 		if err != nil {
 			return 0, err
 		}

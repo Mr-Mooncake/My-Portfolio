@@ -3,7 +3,7 @@ title: "Groupie Tracker"
 summary: "A Go web app that turns a public music API into a browsable gallery of artists, concerts and dates, with search."
 stack: [go, html, css]
 repo: "https://github.com/Mr-Mooncake/groupie-tracker-filters"
-image: "/static/img/projects/groupie-tracker.png"
+image: "/static/img/projects/groupie-tracker.jpg"
 weight: 2
 ---
 

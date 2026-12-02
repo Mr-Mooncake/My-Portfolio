@@ -2,13 +2,13 @@ package main
 
 import (
 	"os"
-	"path/filepath"
 	"strings"
 	"testing"
+	"testing/fstest"
 )
 
 func TestParsePost(t *testing.T) {
-	post, err := parsePost("testdata/posts/hello-world.md")
+	post, err := parsePost(os.DirFS("."), "testdata/posts/hello-world.md")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -28,17 +28,13 @@ func TestParsePost(t *testing.T) {
 }
 
 func TestParsePostTOCAndReadingTime(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "long.md")
 	body := "---\r\ntitle: \"Long\"\r\ndate: 2026-12-01\r\n---\r\n" + // Windows line endings on purpose
 		"# Not in the contents\n\n" +
 		"## Getting `go test` running\n\n" + strings.Repeat("word ", 450) + "\n\n" +
 		"### A *small* detail\n\n" +
 		"## Getting `go test` running\n\n" + // same text twice: ids must differ
 		"#### Too deep for the contents\n"
-	if err := os.WriteFile(path, []byte(body), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	post, err := parsePost(path)
+	post, err := parsePost(fstest.MapFS{"long.md": {Data: []byte(body)}}, "long.md")
 	if err != nil {
 		t.Fatal(err)
 	}

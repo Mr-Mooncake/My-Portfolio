@@ -7,6 +7,7 @@ import (
 	"errors"
 	"flag"
 	"html/template"
+	"io/fs"
 	"log"
 	"net/http"
 	"os"
@@ -26,12 +27,13 @@ const (
 type app struct {
 	db      *sql.DB
 	viewsDB *sql.DB // where view counts live: Turso in production, else the same as db
+	files   fs.FS   // templates/ and static/: embedded, or the disk in dev mode
 	dev     bool    // dev mode shows drafts and reloads templates on every request
 	baseURL string  // e.g. https://example.com, no trailing slash; used for absolute links
 	pages   map[string]*template.Template
 
-	assetMu  sync.Mutex
-	assetURL map[string]string // "css/style.css" -> "/static/css/style.css?v=<hash>"
+	hashMu sync.Mutex
+	hashes map[string]string // static file -> short hash of its contents, "css/style.css" -> "1a2b3c4d5e"
 }
 
 func main() {
@@ -42,19 +44,26 @@ func main() {
 		"public address of the site, used in the RSS feed, sitemap and link previews")
 	flag.Parse()
 
+	// templates/, static/ and content/: the copies compiled into the binary
+	// (embed.go), or in dev mode the folders on disk.
+	var files fs.FS = site
+	if *dev {
+		files = os.DirFS(".")
+	}
+
 	db, err := openDB("data/site.db")
 	if err != nil {
 		log.Fatal(err)
 	}
 	defer db.Close()
 
-	n, err := loadPosts(db, "content/posts")
+	n, err := loadPosts(db, files, "content/posts")
 	if err != nil {
 		log.Fatal(err)
 	}
 	log.Printf("loaded %d posts (dev mode: %v)", n, *dev)
 
-	n, err = loadProjects(db, "content/projects")
+	n, err = loadProjects(db, files, "content/projects")
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -63,7 +72,7 @@ func main() {
 		log.Fatal(err)
 	}
 
-	a, err := newApp(db, *dev, *baseURL)
+	a, err := newApp(db, files, *dev, *baseURL)
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -111,14 +120,15 @@ func main() {
 // pageNames are the templates in templates/, one per page.
 var pageNames = []string{"home", "about", "404", "blog", "post", "tag", "projects", "search"}
 
-func newApp(db *sql.DB, dev bool, baseURL string) (*app, error) {
+func newApp(db *sql.DB, files fs.FS, dev bool, baseURL string) (*app, error) {
 	a := &app{
-		db:       db,
-		viewsDB:  db,
-		dev:      dev,
-		baseURL:  strings.TrimSuffix(baseURL, "/"),
-		pages:    make(map[string]*template.Template),
-		assetURL: make(map[string]string),
+		db:      db,
+		viewsDB: db,
+		files:   files,
+		dev:     dev,
+		baseURL: strings.TrimSuffix(baseURL, "/"),
+		pages:   make(map[string]*template.Template),
+		hashes:  make(map[string]string),
 	}
 	for _, name := range pageNames {
 		t, err := a.parsePage(name)
@@ -132,7 +142,7 @@ func newApp(db *sql.DB, dev bool, baseURL string) (*app, error) {
 
 func (a *app) routes() http.Handler {
 	mux := http.NewServeMux()
-	mux.Handle("GET /static/", a.static("static"))
+	mux.Handle("GET /static/", a.static())
 	mux.HandleFunc("GET /{$}", a.page("home", "Home", "home", siteDescription))
 	mux.HandleFunc("GET /about", a.page("about", "About", "about",
 		"About Hussain Tammam: cybersecurity graduate from Bahrain, networking and infrastructure, now learning full stack development."))

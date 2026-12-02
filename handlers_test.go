@@ -28,10 +28,10 @@ func newTestApp(t *testing.T) http.Handler {
 	if err := os.WriteFile(filepath.Join(dir, "hello-world.md"), []byte(project), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := loadProjects(db, dir); err != nil {
+	if _, err := loadProjects(db, os.DirFS(dir), "."); err != nil {
 		t.Fatal(err)
 	}
-	a, err := newApp(db, false, testBaseURL+"/") // the trailing slash must be dropped
+	a, err := newApp(db, site, false, testBaseURL+"/") // the trailing slash must be dropped
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -212,10 +212,24 @@ func TestAssetVersioning(t *testing.T) {
 	if res.StatusCode != 200 || !strings.Contains(res.Header.Get("Cache-Control"), "immutable") {
 		t.Errorf("%s: status %d, Cache-Control %q", url, res.StatusCode, res.Header.Get("Cache-Control"))
 	}
-	// Without ?v= the browser must check for changes as usual.
+	// Without ?v= the file is cached for a day, then checked again with its ETag.
 	res, _ = get(t, h, "/static/css/style.css", browserUA)
-	if res.Header.Get("Cache-Control") != "" {
-		t.Errorf("unversioned file got Cache-Control %q", res.Header.Get("Cache-Control"))
+	etag := res.Header.Get("ETag")
+	if cc := res.Header.Get("Cache-Control"); cc != "public, max-age=86400" || etag == "" {
+		t.Fatalf("unversioned file: Cache-Control %q, ETag %q", cc, etag)
+	}
+	req := httptest.NewRequest("GET", "/static/css/style.css", nil)
+	req.Header.Set("If-None-Match", etag)
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	if rec.Code != http.StatusNotModified {
+		t.Errorf("same ETag: status %d, want 304", rec.Code)
+	}
+	// A missing file is a plain 404, with nothing telling the browser to cache it.
+	res, _ = get(t, h, "/static/css/missing.css", browserUA)
+	if res.StatusCode != 404 || res.Header.Get("Cache-Control") != "" || res.Header.Get("ETag") != "" {
+		t.Errorf("missing file: status %d, Cache-Control %q, ETag %q",
+			res.StatusCode, res.Header.Get("Cache-Control"), res.Header.Get("ETag"))
 	}
 }
 
@@ -247,7 +261,7 @@ func TestViewCounterSeparateDB(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { viewsDB.Close() })
-	a, err := newApp(db, false, testBaseURL)
+	a, err := newApp(db, site, false, testBaseURL)
 	if err != nil {
 		t.Fatal(err)
 	}

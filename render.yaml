@@ -6,6 +6,9 @@ services:
     plan: free
     region: frankfurt
     healthCheckPath: /robots.txt
+    # Deploy a new commit on main only once its GitHub Actions checks
+    # (.github/workflows/ci.yml: gofmt, vet, tests, Docker build) have passed.
+    autoDeployTrigger: checksPass
     envVars:
       # sync: false means Render asks you for the value when you create the
       # service; it is never stored in this file.

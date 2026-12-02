@@ -8,6 +8,12 @@ make run
 ```
 
 The site runs at http://localhost:8080. View counts are saved in `data/site.db`.
+`make run` uses dev mode: drafts are shown, and templates, CSS and posts are read
+from disk, so edits show up on refresh.
+
+`make build` makes `bin/my-portfolio`, with the templates, static files and posts
+compiled in (`go:embed`, see `embed.go`), so the binary runs on its own from any
+folder. Rebuild it after changing any of them.
 
 ## Deploying for free (Render + Turso)
 
@@ -34,8 +40,10 @@ Keep the token secret: never commit it.
    - `TURSO_AUTH_TOKEN`: the token from step 1.4
 4. After the deploy, the log should say `view counts are stored in Turso`.
 
-Every push to GitHub redeploys the site. Free apps sleep when idle, so the
-first visit after a while takes a few seconds.
+Every push to `main` runs the checks in `.github/workflows/ci.yml` (gofmt, vet,
+tests, Docker build), and Render redeploys once they pass (`autoDeployTrigger:
+checksPass`). Free apps sleep after 15 minutes without visitors, so the first
+visit after that is slow while Render starts the app.
 
 ### Existing view counts
 

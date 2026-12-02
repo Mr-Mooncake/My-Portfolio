@@ -3,9 +3,11 @@
 <p class="lede">Things I've built. Each card links to the code, and to a live demo when there is one.</p>
 
 <ul class="project-grid">
-  {{range .Projects}}
+  {{range $i, $p := .Projects}}
   <li class="card">
-    {{with .Image}}<img src="{{.}}" alt="" loading="lazy">{{end}}
+    {{/* The first cards are on screen as the page opens, so they load right away
+         (the first one first); the rest wait until they are scrolled near. */}}
+    {{with .Image}}<img src="{{asset .}}" alt=""{{if eq $i 0}} fetchpriority="high"{{else if ge $i 3}} loading="lazy"{{end}}>{{end}}
     <div class="card-body">
       <h2><a href="/blog/{{.Slug}}">{{.Title}}</a></h2> {{/* every project has a post with the same slug */}}
       <p>{{.Summary}}</p>

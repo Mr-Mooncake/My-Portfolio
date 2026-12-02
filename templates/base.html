@@ -29,9 +29,9 @@
   {{end}}
 
   <link rel="alternate" type="application/rss+xml" title="Hussain Tammam · Blog" href="/feed.xml">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Ropa+Sans&display=swap">
+  {{/* The font is served from static/fonts (see @font-face in style.css). Preloading
+       starts the download right away instead of after the CSS has loaded. */}}
+  <link rel="preload" href="/static/fonts/ropa-sans-latin.woff2" as="font" type="font/woff2" crossorigin>
   {{/* asset adds ?v=<hash of the file>, so browsers fetch the file again only when it changes. */}}
   <link rel="stylesheet" href="{{asset "css/style.css"}}">
   <script src="{{asset "js/search.js"}}" defer></script>

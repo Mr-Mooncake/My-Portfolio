@@ -4,8 +4,8 @@ import (
 	"bytes"
 	"fmt"
 	"html/template"
-	"os"
-	"path/filepath"
+	"io/fs"
+	"path"
 	"strings"
 
 	"go.yaml.in/yaml/v3"
@@ -24,29 +24,30 @@ type Project struct {
 	HTML    template.HTML `yaml:"-"` // the rendered body, may be empty
 }
 
-// parseProject reads one .md file, parses its frontmatter, and renders the body.
-func parseProject(path string) (*Project, error) {
-	raw, err := os.ReadFile(path)
+// parseProject reads one .md file from fsys, parses its frontmatter, and
+// renders the body. name is a slash-separated path inside fsys.
+func parseProject(fsys fs.FS, name string) (*Project, error) {
+	raw, err := fs.ReadFile(fsys, name)
 	if err != nil {
 		return nil, err
 	}
 
 	meta, body, err := splitFrontmatter(raw)
 	if err != nil {
-		return nil, fmt.Errorf("%s: %w", path, err)
+		return nil, fmt.Errorf("%s: %w", name, err)
 	}
 
-	project := &Project{Slug: strings.TrimSuffix(filepath.Base(path), ".md")}
+	project := &Project{Slug: strings.TrimSuffix(path.Base(name), ".md")}
 	if err := yaml.Unmarshal(meta, project); err != nil {
-		return nil, fmt.Errorf("%s: bad frontmatter: %w", path, err)
+		return nil, fmt.Errorf("%s: bad frontmatter: %w", name, err)
 	}
 	if project.Title == "" || project.Summary == "" {
-		return nil, fmt.Errorf("%s: title and summary are required", path)
+		return nil, fmt.Errorf("%s: title and summary are required", name)
 	}
 
 	var buf bytes.Buffer
 	if err := markdown.Convert(body, &buf); err != nil {
-		return nil, fmt.Errorf("%s: render markdown: %w", path, err)
+		return nil, fmt.Errorf("%s: render markdown: %w", name, err)
 	}
 	project.HTML = template.HTML(buf.String())
 	return project, nil

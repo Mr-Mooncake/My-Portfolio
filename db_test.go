@@ -3,6 +3,7 @@ package main
 import (
 	"database/sql"
 	"errors"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -17,7 +18,7 @@ func testDB(t *testing.T) *sql.DB {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { db.Close() })
-	n, err := loadPosts(db, "testdata/posts")
+	n, err := loadPosts(db, os.DirFS("."), "testdata/posts")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -30,7 +31,7 @@ func testDB(t *testing.T) *sql.DB {
 func TestLoadPostsTwice(t *testing.T) {
 	db := testDB(t)
 	// A second load must not fail on duplicate slugs or tags.
-	if _, err := loadPosts(db, "testdata/posts"); err != nil {
+	if _, err := loadPosts(db, os.DirFS("."), "testdata/posts"); err != nil {
 		t.Fatal("second load:", err)
 	}
 }
@@ -86,7 +87,7 @@ func TestLoadProjects(t *testing.T) {
 	}
 	defer db.Close()
 
-	n, err := loadProjects(db, "testdata/projects")
+	n, err := loadProjects(db, os.DirFS("."), "testdata/projects")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -94,7 +95,7 @@ func TestLoadProjects(t *testing.T) {
 		t.Fatalf("loaded %d projects, want 2", n)
 	}
 	// Loading twice must not fail on duplicate slugs.
-	if _, err := loadProjects(db, "testdata/projects"); err != nil {
+	if _, err := loadProjects(db, os.DirFS("."), "testdata/projects"); err != nil {
 		t.Fatal("second load:", err)
 	}
 
@@ -133,14 +134,26 @@ func TestContentIsValid(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer db.Close()
-	if _, err := loadPosts(db, "content/posts"); err != nil {
+	if _, err := loadPosts(db, site, "content/posts"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := loadProjects(db, "content/projects"); err != nil {
+	if _, err := loadProjects(db, site, "content/projects"); err != nil {
 		t.Fatal(err)
 	}
 	if err := checkProjectPosts(db, false); err != nil {
 		t.Fatal(err)
+	}
+	// Every project image that points into static/ must be in the binary.
+	projects, err := allProjects(db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range projects {
+		if name, ok := strings.CutPrefix(p.Image, "/static/"); ok {
+			if _, err := fs.Stat(site, "static/"+name); err != nil {
+				t.Errorf("project %s: image %s: %v", p.Slug, p.Image, err)
+			}
+		}
 	}
 }
 
@@ -167,7 +180,7 @@ func TestOpenDBUpgradesOldSchema(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer db.Close()
-	if _, err := loadPosts(db, "testdata/posts"); err != nil {
+	if _, err := loadPosts(db, os.DirFS("."), "testdata/posts"); err != nil {
 		t.Fatal("load into upgraded database:", err)
 	}
 	if n, err := countView(db, "hello-world"); err != nil || n != 42 {
@@ -186,7 +199,7 @@ func TestViewCounts(t *testing.T) {
 		}
 	}
 	// Reloading the posts (as on every start) must keep the counts.
-	if _, err := loadPosts(db, "testdata/posts"); err != nil {
+	if _, err := loadPosts(db, os.DirFS("."), "testdata/posts"); err != nil {
 		t.Fatal(err)
 	}
 	if n, err := viewCount(db, "hello-world"); err != nil || n != 3 {
@@ -230,7 +243,7 @@ func TestCheckProjectPosts(t *testing.T) {
 
 	// A project whose post is published passes in both modes.
 	write("hello-world")
-	if _, err := loadProjects(db, dir); err != nil {
+	if _, err := loadProjects(db, os.DirFS(dir), "."); err != nil {
 		t.Fatal(err)
 	}
 	if err := checkProjectPosts(db, false); err != nil {
@@ -239,7 +252,7 @@ func TestCheckProjectPosts(t *testing.T) {
 
 	// A project whose post is a draft only passes in dev mode.
 	write("draft-test")
-	if _, err := loadProjects(db, dir); err != nil {
+	if _, err := loadProjects(db, os.DirFS(dir), "."); err != nil {
 		t.Fatal(err)
 	}
 	if err := checkProjectPosts(db, false); err == nil || !strings.Contains(err.Error(), "draft-test") {
@@ -251,7 +264,7 @@ func TestCheckProjectPosts(t *testing.T) {
 
 	// A project with no post at all fails.
 	write("no-post")
-	if _, err := loadProjects(db, dir); err != nil {
+	if _, err := loadProjects(db, os.DirFS(dir), "."); err != nil {
 		t.Fatal(err)
 	}
 	if err := checkProjectPosts(db, true); err == nil || !strings.Contains(err.Error(), "content/posts/no-post.md") {

@@ -8,10 +8,9 @@ import (
 	"encoding/json"
 	"errors"
 	"html/template"
+	"io/fs"
 	"log"
 	"net/http"
-	"os"
-	"path/filepath"
 	"strings"
 	"unicode/utf8"
 )
@@ -39,41 +38,72 @@ type pageData struct {
 func (a *app) parsePage(name string) (*template.Template, error) {
 	return template.New("").
 		Funcs(template.FuncMap{"asset": a.asset}).
-		ParseFiles("templates/base.html", "templates/"+name+".html")
+		ParseFS(a.files, "templates/base.html", "templates/"+name+".html")
+}
+
+// fileHash returns a short hash of a file in static/, like "1a2b3c4d5e".
+// It changes whenever the file's contents change.
+func (a *app) fileHash(name string) (string, error) {
+	a.hashMu.Lock()
+	defer a.hashMu.Unlock()
+	if h, ok := a.hashes[name]; ok && !a.dev { // dev mode: re-check every time
+		return h, nil
+	}
+	b, err := fs.ReadFile(a.files, "static/"+name)
+	if err != nil {
+		return "", err
+	}
+	sum := sha256.Sum256(b)
+	h := hex.EncodeToString(sum[:5])
+	a.hashes[name] = h
+	return h, nil
 }
 
 // asset returns the URL of a file in static/ with a version taken from its
 // contents, like /static/css/style.css?v=1a2b3c4d5e. When the file changes,
 // so does the URL, and browsers fetch the new file instead of reusing an old
-// copy. Use it in templates: {{asset "css/style.css"}}.
+// copy. Use it in templates: {{asset "css/style.css"}}. It also takes the
+// "/static/..." paths used in project frontmatter.
+//
+// A missing file is logged and gets its plain URL: a broken image is better
+// than a page that fails. TestContentIsValid checks that project images exist.
 func (a *app) asset(name string) (string, error) {
-	a.assetMu.Lock()
-	defer a.assetMu.Unlock()
-	if u, ok := a.assetURL[name]; ok && !a.dev { // dev mode: re-check every time
-		return u, nil
-	}
-	b, err := os.ReadFile(filepath.Join("static", name))
+	name = strings.TrimPrefix(name, "/static/")
+	h, err := a.fileHash(name)
 	if err != nil {
-		return "", err
+		log.Printf("asset %q: %v", name, err)
+		return "/static/" + name, nil
 	}
-	sum := sha256.Sum256(b)
-	u := "/static/" + name + "?v=" + hex.EncodeToString(sum[:5])
-	a.assetURL[name] = u
-	return u, nil
+	return "/static/" + name + "?v=" + h, nil
 }
 
-// static serves the files in dir under /static/. Folder listings are turned
-// off, and files asked for with ?v= (see asset) may be cached for a year,
-// because a changed file gets a new URL.
-func (a *app) static(dir string) http.Handler {
-	files := http.StripPrefix("/static/", http.FileServer(http.Dir(dir)))
+// static serves the files in static/ under /static/, with no folder listings.
+//
+// Files asked for with ?v= (see asset) may be cached for a year, because a
+// changed file gets a new URL. Other files (fonts, link-preview images) may
+// be cached for a day; after that the browser asks again with the ETag, a
+// hash of the file, and gets a short "304 Not Modified" if it hasn't changed.
+// Embedded files have no modification time, so the ETag is what makes that work.
+func (a *app) static() http.Handler {
+	dir, err := fs.Sub(a.files, "static")
+	if err != nil {
+		panic(err) // only happens for an invalid folder name, and "static" is valid
+	}
+	files := http.StripPrefix("/static/", http.FileServerFS(dir))
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if strings.HasSuffix(r.URL.Path, "/") {
+		name := strings.TrimPrefix(r.URL.Path, "/static/")
+		if name == "" || strings.HasSuffix(name, "/") {
 			a.notFound(w, r)
 			return
 		}
-		if r.URL.Query().Has("v") {
-			w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
+		// Only for files that exist: folders and missing files get no cache headers.
+		if h, err := a.fileHash(name); err == nil {
+			w.Header().Set("ETag", `"`+h+`"`)
+			if r.URL.Query().Has("v") {
+				w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
+			} else {
+				w.Header().Set("Cache-Control", "public, max-age=86400")
+			}
 		}
 		files.ServeHTTP(w, r)
 	})

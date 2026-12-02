@@ -2,13 +2,13 @@ package main
 
 import (
 	"os"
-	"path/filepath"
 	"strings"
 	"testing"
+	"testing/fstest"
 )
 
 func TestParseProjectFull(t *testing.T) {
-	p, err := parseProject("testdata/projects/full-test.md")
+	p, err := parseProject(os.DirFS("."), "testdata/projects/full-test.md")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -34,7 +34,7 @@ func TestParseProjectFull(t *testing.T) {
 }
 
 func TestParseProjectMinimal(t *testing.T) {
-	p, err := parseProject("testdata/projects/minimal-test.md")
+	p, err := parseProject(os.DirFS("."), "testdata/projects/minimal-test.md")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -49,13 +49,9 @@ func TestParseProjectMinimal(t *testing.T) {
 }
 
 func TestParseProjectMissingSummary(t *testing.T) {
-	// Write a bad file into a temp folder so the real content stays clean.
-	path := filepath.Join(t.TempDir(), "bad.md")
-	if err := os.WriteFile(path, []byte("---\ntitle: \"No summary\"\n---\n"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-
-	_, err := parseProject(path)
+	// An in-memory file, so the real content stays clean.
+	fsys := fstest.MapFS{"bad.md": {Data: []byte("---\ntitle: \"No summary\"\n---\n")}}
+	_, err := parseProject(fsys, "bad.md")
 	if err == nil {
 		t.Fatal("expected an error for a missing summary, got nil")
 	}

@@ -1,0 +1,36 @@
+# Runs on every push and pull request. Render deploys main only after these
+# checks pass (autoDeployTrigger: checksPass in render.yaml).
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod # the Go version the site is built with
+
+      - name: Check formatting
+        run: |
+          unformatted=$(gofmt -l .)
+          if [ -n "$unformatted" ]; then
+            echo "Run gofmt -w on these files:"
+            echo "$unformatted"
+            exit 1
+          fi
+
+      - name: Vet
+        run: go vet ./...
+
+      - name: Test
+        run: go test -race ./...
+
+      # The same image Render builds, so a broken Dockerfile fails here, not on deploy.
+      - name: Build Docker image
+        run: docker build -t my-portfolio .

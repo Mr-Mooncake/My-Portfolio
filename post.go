@@ -4,8 +4,8 @@ import (
 	"bytes"
 	"fmt"
 	"html/template"
-	"os"
-	"path/filepath"
+	"io/fs"
+	"path"
 	"strings"
 	"time"
 
@@ -65,9 +65,10 @@ var markdown = goldmark.New(
 	goldmark.WithParserOptions(parser.WithAutoHeadingID()),
 )
 
-// parsePost reads one .md file, splits off the frontmatter, and renders the body.
-func parsePost(path string) (*Post, error) {
-	raw, err := os.ReadFile(path)
+// parsePost reads one .md file from fsys, splits off the frontmatter, and
+// renders the body. name is a slash-separated path inside fsys.
+func parsePost(fsys fs.FS, name string) (*Post, error) {
+	raw, err := fs.ReadFile(fsys, name)
 	if err != nil {
 		return nil, err
 	}
@@ -76,15 +77,15 @@ func parsePost(path string) (*Post, error) {
 	// missing trailing newline the same way.
 	meta, body, err := splitFrontmatter(raw)
 	if err != nil {
-		return nil, fmt.Errorf("%s: %w", path, err)
+		return nil, fmt.Errorf("%s: %w", name, err)
 	}
 
-	post := &Post{Slug: strings.TrimSuffix(filepath.Base(path), ".md")}
+	post := &Post{Slug: strings.TrimSuffix(path.Base(name), ".md")}
 	if err := yaml.Unmarshal(meta, post); err != nil {
-		return nil, fmt.Errorf("%s: bad frontmatter: %w", path, err)
+		return nil, fmt.Errorf("%s: bad frontmatter: %w", name, err)
 	}
 	if post.Title == "" || post.Date.IsZero() {
-		return nil, fmt.Errorf("%s: title and date are required", path)
+		return nil, fmt.Errorf("%s: title and date are required", name)
 	}
 
 	// Parse and render as two steps (instead of markdown.Convert), so the
@@ -94,7 +95,7 @@ func parsePost(path string) (*Post, error) {
 
 	var buf bytes.Buffer
 	if err := markdown.Renderer().Render(&buf, body, doc); err != nil {
-		return nil, fmt.Errorf("%s: render markdown: %w", path, err)
+		return nil, fmt.Errorf("%s: render markdown: %w", name, err)
 	}
 	post.HTML = template.HTML(buf.String())
 	post.Text = string(body)
