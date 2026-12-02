@@ -118,6 +118,46 @@ body {
     300px 210px,
     300px 210px,
     300px 210px;
+  /* Where the rain starts. The x offsets spread the 12 streak columns across
+     each 300px tile, so these are also what still rain (below) shows; without
+     them every streak would sit in the same column. */
+  background-position:
+    0px 220px,
+    3px 220px,
+    151.5px 337.5px,
+    25px 24px,
+    28px 24px,
+    176.5px 150px,
+    50px 16px,
+    53px 16px,
+    201.5px 91px,
+    75px 224px,
+    78px 224px,
+    226.5px 350.5px,
+    100px 19px,
+    103px 19px,
+    251.5px 121px,
+    125px 120px,
+    128px 120px,
+    276.5px 187px,
+    150px 31px,
+    153px 31px,
+    301.5px 120.5px,
+    175px 235px,
+    178px 235px,
+    326.5px 384.5px,
+    200px 121px,
+    203px 121px,
+    351.5px 228.5px,
+    225px 224px,
+    228px 224px,
+    376.5px 364.5px,
+    250px 26px,
+    253px 26px,
+    401.5px 105px,
+    275px 75px,
+    278px 75px,
+    426.5px 180px;
   animation: rain 600s linear infinite; /* slowed by 30% twice: 150s / 0.7 / 0.7 */
 }
 .rain-bg::after {
@@ -133,45 +173,7 @@ body {
 }
 
 @keyframes rain {
-  0% {
-    background-position:
-      0px 220px,
-      3px 220px,
-      151.5px 337.5px,
-      25px 24px,
-      28px 24px,
-      176.5px 150px,
-      50px 16px,
-      53px 16px,
-      201.5px 91px,
-      75px 224px,
-      78px 224px,
-      226.5px 350.5px,
-      100px 19px,
-      103px 19px,
-      251.5px 121px,
-      125px 120px,
-      128px 120px,
-      276.5px 187px,
-      150px 31px,
-      153px 31px,
-      301.5px 120.5px,
-      175px 235px,
-      178px 235px,
-      326.5px 384.5px,
-      200px 121px,
-      203px 121px,
-      351.5px 228.5px,
-      225px 224px,
-      228px 224px,
-      376.5px 364.5px,
-      250px 26px,
-      253px 26px,
-      401.5px 105px,
-      275px 75px,
-      278px 75px,
-      426.5px 180px;
-  }
+  /* No "from": it starts at the background-position set on .rain-bg. */
   to {
     background-position:
       0px 6800px,
@@ -213,8 +215,11 @@ body {
   }
 }
 
-/* People who turn off animations in their system settings get still rain. */
-@media (prefers-reduced-motion: reduce) {
+/* Still rain for people who turn off animations in their system settings, and
+   on phones and tablets (touch screen, no mouse). Moving rain makes the browser
+   redraw every streak and the full-screen blur on every frame: at iPhone
+   resolution that dropped scrolling to about 12 fps; still, it scrolls at 55-60. */
+@media (prefers-reduced-motion: reduce), (hover: none) and (pointer: coarse) {
   .rain-bg { animation: none; }
 }
 
