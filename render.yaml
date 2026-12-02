@@ -1,7 +1,7 @@
 # Render Blueprint: in the Render dashboard choose New > Blueprint and pick this repo.
 services:
   - type: web
-    name: my-zi-space
+    name: my-portfolio
     runtime: docker
     plan: free
     region: frankfurt
