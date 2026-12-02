@@ -1,29 +1,38 @@
 {{define "content"}}
-<section class="intro">
-  <h1>Hi, I'm Hussain.</h1>
-  <p class="lede">
-    I'm a developer/Cybersecurity expert who likes building fast, simple, secure web apps.
-    This site is one of them: a Go server with a SQLite-backed blog.
-  </p>
+<section class="home">
+  <div class="hero">
+    <div class="hero-text">
+      <h1>Hi, I'm Hussain</h1>
+      <p class="lede">
+        I'm a Software Engineer/Cybersecurity expert who likes building fast, simple, secure web apps.
+        This site is one of them: a Go server with a SQLite-backed blog.
+      </p>
 
-  <h2>What I work with</h2>
-  <p class="meta">Languages</p>
-  <ul class="stack">
-    <li>Go</li><li>Python</li><li>Java</li><li>JavaScript</li><li>SQL</li>
-  </ul>
-  <p class="meta">Web and tools</p>
-  <ul class="stack">
-       <li>HTML</li><li>CSS</li><li>SQLite</li><li>Git</li><li>Node.js</li>
-  </ul>
+      <p class="stack-label">Languages</p>
+      <ul class="stack">
+        <li>Go</li><li>Python</li><li>Java</li><li>JavaScript</li><li>SQL</li>
+      </ul>
 
-  <p class="intro-links">
-    <a href="/projects">See my projects →</a>
-    <a href="/blog">Read the blog →</a>
-  </p>
+      <p class="stack-label">Web and tools</p>
+      <ul class="stack">
+        <li>HTML</li><li>CSS</li><li>SQLite</li><li>Git</li><li>Node.js</li>
+      </ul>
 
-  <p>
-    Find me on <a href="https://github.com/Mr-Mooncake">GitHub</a>
-    [or email <a href="mailto:HussainTammam@outlook.com">HussainTammam@outlook.com/a>].
+      <p class="contact">
+        Find me on <a href="https://github.com/Mr-Mooncake">GitHub</a>
+        or email <a href="mailto:HussainTammam@outlook.com">HussainTammam@outlook.com</a>.
+      </p>
+    </div>
+
+    {{/* Photo slot. To add your photo, save it as static/img/me.jpg and replace
+         the div below with:
+         <img class="hero-photo" src="/static/img/me.jpg" alt="Photo of Hussain Tammam"> */}}
+    <div class="hero-photo placeholder" aria-hidden="true">image</div>
+  </div>
+
+  <p class="home-links">
+    <a class="button" href="/projects">See my projects</a>
+    <a class="button" href="/blog">Read the blog</a>
   </p>
 </section>
 {{end}}

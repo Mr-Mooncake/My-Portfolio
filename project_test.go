@@ -36,8 +36,8 @@ func TestParseProjectMinimal(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// Every optional field should be at its zero value.
-	if len(p.Stack) != 0 || p.Repo != "" || p.Demo != "" || p.Image != "" || p.Weight != 0 {
+	// Every optional field except weight should be at its zero value.
+	if len(p.Stack) != 0 || p.Repo != "" || p.Demo != "" || p.Image != "" || p.Weight != 99 {
 		t.Errorf("optional fields should be empty, got %+v", p)
 	}
 	if p.HTML != "" {

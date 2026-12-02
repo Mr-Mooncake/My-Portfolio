@@ -1,4 +1,127 @@
 {{define "content"}}
-<h1>About</h1>
-<p>A few sentences about you, what you're learning, and what you like building.</p>
+<article class="about">
+  <header class="about-head">
+    <h1>About me</h1>
+    <p class="about-role">Cybersecurity Graduate · Networking &amp; Infrastructure</p>
+    <p class="meta">Based in Bahrain</p>
+  </header>
+
+  <section>
+    <h2>Profile</h2>
+    <p>
+      I'm a cybersecurity graduate from Bahrain Polytechnic (GPA 3.25), and my main strength is
+      networking: hands-on configuration of Cisco routers, VLANs and DNS servers, backed by Active
+      Directory, daily Linux use, Docker, and Python and Bash scripting.
+    </p>
+    <p>
+      I'm now in the Reboot 01 full stack program, which adds software engineering to that
+      infrastructure base. I'm ready to start in IT operations and build depth in cloud and AWS.
+    </p>
+  </section>
+
+  <section>
+    <h2>Technical skills</h2>
+    <dl class="skills">
+      <dt>Networking</dt>
+      <dd>Cisco routers (Packet Tracer), VLANs, DNS server configuration, TCP/IP, subnetting, ACLs, firewalls, IDS/IPS</dd>
+      <dt>Systems</dt>
+      <dd>Linux (Ubuntu on WSL, daily use), Windows, Active Directory, system hardening, least-privilege access</dd>
+      <dt>Cloud &amp; containers</dt>
+      <dd>Docker, AWS (university project work)</dd>
+      <dt>Scripting &amp; languages</dt>
+      <dd>Python, Bash, Go, Java, JavaScript, HTML/CSS</dd>
+      <dt>Security</dt>
+      <dd>Vulnerability assessment, CVSS scoring, Nmap, Metasploit, OWASP and NIST frameworks</dd>
+      <dt>Tools</dt>
+      <dd>Git, Gitea, command line, VS Code, Power BI</dd>
+    </dl>
+  </section>
+
+  <section>
+    <h2>Experience &amp; projects</h2>
+
+    <div class="entry">
+      <div class="entry-head"><h3>Network Design &amp; Configuration Labs</h3><span>Bahrain Polytechnic</span></div>
+      <ul>
+        <li>Configured Cisco routers, VLANs and DNS servers in Cisco Packet Tracer network builds.</li>
+        <li>Designed secure network topologies with layered defences using firewalls, ACLs and IDS/IPS.</li>
+      </ul>
+    </div>
+
+    <div class="entry">
+      <div class="entry-head"><h3>Active Directory &amp; Linux Administration</h3><span>Bahrain Polytechnic</span></div>
+      <ul>
+        <li>Built an Active Directory project and structured access around least-privilege principles.</li>
+        <li>Configured and hardened Linux environments as part of system administration coursework.</li>
+      </ul>
+    </div>
+
+    <div class="entry">
+      <div class="entry-head"><h3>Automated Vulnerability Assessment System</h3><span>2025 – 2026</span></div>
+      <p class="entry-sub">Python, Nmap, Metasploit, CVSS · Independent project</p>
+      <ul>
+        <li>Independently built a Python tool that automates network scanning, port enumeration and vulnerability identification.</li>
+        <li>Rates each vulnerability with a CVSS score out of 10 in the terminal, so the most critical issues are clear at a glance.</li>
+      </ul>
+    </div>
+
+    <div class="entry">
+      <div class="entry-head"><h3>ASCII Art &amp; Web Services Engine</h3><span>2026</span></div>
+      <p class="entry-sub">Go, Docker, Git/Gitea</p>
+      <ul>
+        <li>Extended a modular Go application into a RESTful web service handling HTTP requests, templates and file generation.</li>
+        <li>Containerized the service with Docker and managed versions across multi-branch Gitea repositories.</li>
+      </ul>
+    </div>
+
+    <div class="entry">
+      <div class="entry-head"><h3>SocialHub Web Application</h3><span>2023 – 2024</span></div>
+      <ul>
+        <li>Built application interfaces with input sanitization and worked with backend engineers on secure data handling.</li>
+      </ul>
+    </div>
+
+    <p><a href="/projects">See more on the projects page →</a></p>
+  </section>
+
+  <section>
+    <h2>Achievement</h2>
+    <div class="entry">
+      <div class="entry-head"><h3>Winner, Reboot 01 Game Jam</h3><span>2026</span></div>
+      <p>Built a 2-player co-op game with three days of preparation time.</p>
+    </div>
+  </section>
+
+  <section>
+    <h2>Education</h2>
+    <div class="entry">
+      <div class="entry-head"><h3>BSc in Cybersecurity, Bahrain Polytechnic</h3><span>Graduated August 2026</span></div>
+      <p>
+        GPA 3.25. Coursework: Network Security, System Administration &amp; Active Directory,
+        Cryptography, Secure Software Engineering; included cloud and AWS project work.
+      </p>
+    </div>
+    <div class="entry">
+      <div class="entry-head"><h3>Full Stack Software Developer Program, Reboot 01</h3><span>In progress, expected 2028</span></div>
+      <p>Go algorithms and data structures, backend engineering, and Java full stack development.</p>
+    </div>
+  </section>
+
+  <section>
+    <h2>Certification &amp; languages</h2>
+    <div class="entry">
+      <div class="entry-head"><h3>Microsoft Certified: Power BI Analyst</h3><span>June 2025</span></div>
+    </div>
+    <p>Arabic (native), English (fluent)</p>
+  </section>
+
+  <section>
+    <h2>Contact</h2>
+    <p>
+      Email <a href="mailto:HussainTammam@outlook.com">HussainTammam@outlook.com</a>,
+      or find me on <a href="https://www.linkedin.com/in/hussain-tammam-84a0043ab">LinkedIn</a>
+      and <a href="https://github.com/Mr-Mooncake">GitHub</a>.
+    </p>
+  </section>
+</article>
 {{end}}

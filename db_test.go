@@ -3,6 +3,7 @@ package main
 import (
 	"database/sql"
 	"errors"
+	"path/filepath"
 	"testing"
 )
 
@@ -87,8 +88,9 @@ func TestLoadProjects(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if n != 2 {
-		t.Fatalf("loaded %d projects, want 2", n)
+	files, _ := filepath.Glob("content/projects/*.md")
+	if n != len(files) {
+		t.Fatalf("loaded %d projects, want %d (one per file)", n, len(files))
 	}
 	// Loading twice must not fail on duplicate slugs.
 	if _, err := loadProjects(db, "content/projects"); err != nil {
@@ -99,18 +101,33 @@ func TestLoadProjects(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(projects) != 2 {
-		t.Fatalf("got %d projects, want 2", len(projects))
+	if len(projects) != n {
+		t.Fatalf("got %d projects, want %d", len(projects), n)
 	}
 
-	// minimal-test has weight 0, so it sorts before my-zi-space (weight 1).
-	if projects[0].Slug != "minimal-test" || projects[1].Slug != "my-zi-space" {
-		t.Errorf("order = %s, %s; want minimal-test, my-zi-space", projects[0].Slug, projects[1].Slug)
+	// Lowest weight first, and ties sorted by title.
+	for i := 1; i < len(projects); i++ {
+		a, b := projects[i-1], projects[i]
+		if a.Weight > b.Weight || (a.Weight == b.Weight && a.Title > b.Title) {
+			t.Errorf("%s (weight %d) is listed before %s (weight %d)", a.Slug, a.Weight, b.Slug, b.Weight)
+		}
 	}
-	if got := projects[1].Stack; len(got) != 4 || got[1] != "sqlite" {
-		t.Errorf("stack = %v, want [go sqlite html css]", got)
+
+	// minimal-test has weight 99, so it comes last, and its empty stack stays nil.
+	last := projects[len(projects)-1]
+	if last.Slug != "minimal-test" {
+		t.Errorf("last project = %s, want minimal-test", last.Slug)
 	}
-	if projects[0].Stack != nil {
-		t.Errorf("minimal-test stack = %v, want nil", projects[0].Stack)
+	if last.Stack != nil {
+		t.Errorf("minimal-test stack = %v, want nil", last.Stack)
+	}
+
+	// The stack round-trips through the comma-separated column.
+	for _, p := range projects {
+		if p.Slug == "my-zi-space" {
+			if len(p.Stack) != 4 || p.Stack[1] != "sqlite" {
+				t.Errorf("my-zi-space stack = %v, want [go sqlite html css]", p.Stack)
+			}
+		}
 	}
 }

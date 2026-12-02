@@ -6,25 +6,141 @@
   --accent: #4fc3dc;
   --line: #2a333b;
   --surface: #161d24; /* cards and raised boxes */
+  --frame: #d9dee3;   /* the light outlines from the wireframe */
 }
 * { box-sizing: border-box; }
 body {
   margin: 0;
   font-family: system-ui, sans-serif;
   line-height: 1.6;
-  background: var(--bg);
   color: var(--fg);
+  background-color: #050505; /* almost black, shows behind the pattern */
 }
-.site-header, main, .site-footer {
-  max-width: 720px;
-  margin: 0 auto;
-  padding: 1rem;
+
+/* Animated cyber grid background. From Uiverse.io by sunn_2633.
+   Two fixed layers sit behind everything:
+     body::before  the grids, which slide slowly
+     body::after   the vignette, which stays still on top of them
+   The grids move with transform instead of background-position. The browser
+   then just slides an already-drawn layer on the GPU instead of redrawing the
+   pattern every frame, which is what caused the flicker. */
+body::before {
+  content: "";
+  position: fixed;
+  inset: -60px; /* one cyan square bigger on every side, so no gap shows while it moves */
+  z-index: -1;
+  pointer-events: none;
+  background-image:
+    /* Main grid: cyan, 60px squares */
+    linear-gradient(rgba(3, 233, 244, 0.2) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(3, 233, 244, 0.2) 1px, transparent 1px),
+    /* Fine grid: magenta, 20px squares */
+    linear-gradient(rgba(217, 3, 244, 0.1) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(217, 3, 244, 0.1) 1px, transparent 1px);
+  background-size:
+    60px 60px, 60px 60px, /* cyan grid */
+    20px 20px, 20px 20px; /* magenta grid */
+  will-change: transform;
+  animation: cyber-move 30s linear infinite; /* 60px per 30s: change 30s to go faster or slower */
 }
-.site-header { display: flex; justify-content: space-between; align-items: center; }
-.site-header nav { display: flex; gap: 1rem; }
+body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  /* Vignette: darkens the edges */
+  background: radial-gradient(circle at center, transparent 30%, #000 90%);
+}
+
+/* Slides the grids diagonally by exactly one cyan square (three magenta squares),
+   so the end looks identical to the start and the loop has no jump. */
+@keyframes cyber-move {
+  from { transform: translate3d(0, 0, 0); }
+  to   { transform: translate3d(60px, 60px, 0); }
+}
+
+/* People who turn off animations in their system settings get a still grid. */
+@media (prefers-reduced-motion: reduce) {
+  body::before { animation: none; }
+}
+}
 a { color: var(--accent); }
-.logo { font-weight: 700; text-decoration: none; color: var(--fg); }
-.site-footer { color: var(--muted); font-size: .9rem; }
+
+/* Layout: one framed box holds the header, the page and the footer. */
+.page {
+  max-width: 1200px;
+  margin: 1rem auto;
+  padding: 1rem;
+  border: 1px solid var(--frame);
+  /* See-through so the animated grid shows behind the content,
+     but dark enough to keep text easy to read. */
+  background: rgba(15, 20, 25, 0.7);
+}
+main {
+  max-width: 720px; /* comfortable reading width for blog and other pages */
+  margin: 0 auto;
+  padding: 1.5rem 1rem;
+}
+main:has(> .home),
+main:has(> .project-grid) { max-width: 1100px; } /* home and projects use the full frame */
+
+.site-header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: .5rem 1rem;
+  padding: .6rem 1rem;
+  border: 1px solid var(--frame);
+  border-radius: 8px;
+}
+.logo { font-weight: 600; text-decoration: none; color: var(--fg); }
+.site-header nav { display: flex; flex-wrap: wrap; gap: .25rem 2rem; }
+.site-header nav a { color: var(--fg); text-decoration: none; }
+.site-header nav a:hover { color: var(--accent); }
+
+.site-footer { text-align: center; color: var(--muted); font-size: .85rem; }
+.site-footer p { margin: .5rem 0 0; }
+.site-footer a { color: inherit; }
+
+/* Home */
+.hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 320px;
+  gap: 2rem 4rem;
+  align-items: center;
+}
+.hero h1 { font-weight: 500; font-size: 2rem; margin: 0 0 1.5rem; }
+.hero .lede { color: var(--fg); max-width: 60ch; margin: 0 0 2rem; }
+.stack-label { margin: 1.5rem 0 .5rem; }
+.hero .stack li { font-size: .85rem; color: var(--fg); border-color: var(--frame); border-radius: 4px; padding: .1rem .7rem; }
+.contact { margin-top: 3rem; }
+.hero-photo {
+  width: 100%;
+  aspect-ratio: 320 / 360;
+  object-fit: cover;
+  border: 1px solid var(--frame);
+}
+.hero-photo.placeholder { display: grid; place-items: center; color: var(--fg); }
+.home-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 1rem 2.5rem; margin: 2rem 0 0; }
+.button {
+  color: var(--fg);
+  text-decoration: none;
+  border: 1px solid var(--frame);
+  border-radius: 6px;
+  padding: .3rem .7rem;
+}
+.button:hover { border-color: var(--accent); color: var(--accent); }
+
+/* Phones: stack the photo under the text. */
+@media (max-width: 760px) {
+  .page { margin: 0; border-width: 0; padding: .75rem; }
+  .hero { grid-template-columns: 1fr; }
+  .hero-photo { max-width: 320px; justify-self: center; }
+  .contact { margin-top: 2rem; }
+}
+
 /* Blog */
 .post-list { list-style: none; padding: 0; }
 .post-list li { margin-bottom: 1.5rem; }
@@ -40,21 +156,107 @@ a { color: var(--accent); }
   list-style: none;
   padding: 0;
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr));
-  gap: 1rem;
+  /* At most 3 cards per row: a column is never narrower than a third of the row,
+     and never narrower than 280px, so it drops to 2 and then 1 on smaller screens. */
+  --gap: 2.5rem; /* room for the card shadows */
+  grid-template-columns: repeat(auto-fill, minmax(max(min(280px, 100%), calc((100% - 2 * var(--gap)) / 3)), 1fr));
+  gap: var(--gap);
+  padding: 1rem 0;
 }
+/* Card look from Uiverse.io by Yaseen549 (soft raised shadow).
+   No fixed width/height: the grid sizes the cards to fit their content. */
 .card {
   display: flex;
   flex-direction: column;
-  border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: 30px;
   overflow: hidden;
-  background: var(--surface);
+  background: #212121;
+  box-shadow: 15px 15px 30px rgb(25, 25, 25),
+              -15px -15px 30px rgb(60, 60, 60);
 }
 .card img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-bottom: 1px solid var(--line); background: var(--line); }
-.card-body { padding: 1rem; display: flex; flex-direction: column; gap: .5rem; flex: 1; }
+.card-body { padding: 1.25rem 1.5rem 1.5rem; display: flex; flex-direction: column; gap: .5rem; flex: 1; }
 .card h2 { margin: 0; font-size: 1.15rem; }
 .card p { margin: 0; }
 .stack { list-style: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: .4rem; }
 .stack li { font-size: .8rem; color: var(--muted); border: 1px solid var(--line); border-radius: 999px; padding: 0 .6rem; }
-.card-links { margin-top: auto !important; padding-top: .5rem; display: flex; gap: 1rem; font-weight: 600; }
+.card-links { margin-top: auto !important; padding-top: .5rem; display: flex; flex-wrap: wrap; align-items: center; gap: 1rem; font-weight: 600; }
+
+/* Code button on project cards. From Uiverse.io by adamgiebl, adapted for an <a> link. */
+.cssbuttons-io {
+  position: relative;
+  display: inline-block;
+  font-family: inherit;
+  font-weight: 500;
+  font-size: 13px;
+  letter-spacing: 0.05em;
+  border-radius: 0.8em;
+  cursor: pointer;
+  border: none;
+  background: linear-gradient(to right, #8e2de2, #4a00e0);
+  color: ghostwhite;
+  text-decoration: none;
+  overflow: hidden;
+}
+.cssbuttons-io svg {
+  width: 1.2em;
+  height: 1.2em;
+  margin-right: 0.5em;
+}
+.cssbuttons-io span {
+  position: relative;
+  z-index: 10;
+  transition: color 0.4s;
+  display: inline-flex;
+  align-items: center;
+  padding: 0.5em 1em 0.5em 0.9em;
+}
+.cssbuttons-io::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: -10%;
+  width: 120%;
+  height: 100%;
+  z-index: 0;
+  background: #000;
+  transform: skew(30deg);
+  transition: transform 0.4s cubic-bezier(0.3, 1, 0.8, 1);
+}
+.cssbuttons-io:hover::before,
+.cssbuttons-io:focus-visible::before { transform: translate3d(100%, 0, 0); } /* keyboard users get the effect too */
+.cssbuttons-io:active { transform: scale(0.95); }
+.cssbuttons-io:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) {
+  .cssbuttons-io::before, .cssbuttons-io span { transition: none; }
+}
+
+/* About */
+.about-head h1 { margin-bottom: .25rem; }
+.about-role { margin: 0; font-weight: 600; color: var(--accent); }
+.about-head .meta { margin: .25rem 0 0; }
+.about section { margin-top: 2.25rem; }
+.about h2 {
+  font-size: .85rem;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+  color: var(--muted);
+  border-bottom: 1px solid var(--line);
+  padding-bottom: .35rem;
+  margin: 0 0 1rem;
+}
+.skills { display: grid; grid-template-columns: max-content 1fr; gap: .5rem 1.25rem; margin: 0; }
+.skills dt { font-weight: 600; }
+.skills dd { margin: 0; }
+.entry { margin-bottom: 1.25rem; }
+.entry-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0 1rem; }
+.entry-head h3 { margin: 0; font-size: 1rem; }
+.entry-head span { color: var(--muted); font-size: .9rem; }
+.entry-sub { margin: .1rem 0 0; color: var(--muted); font-style: italic; font-size: .9rem; }
+.entry ul { margin: .4rem 0 0; padding-left: 1.2rem; }
+.entry p { margin: .35rem 0 0; }
+
+@media (max-width: 560px) {
+  .skills { grid-template-columns: 1fr; gap: 0; }
+  .skills dd { margin-bottom: .6rem; }
+}
