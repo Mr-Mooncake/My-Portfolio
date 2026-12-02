@@ -381,7 +381,15 @@ main:has(> .project-grid) { max-width: 1100px; } /* home and projects use the fu
 
 /* Blog */
 .post-list { list-style: none; padding: 0; }
-.post-list li { margin-bottom: 1.5rem; }
+/* Each post sits in its own box, styled like the outer .page frame. */
+.post-list li {
+  margin-bottom: 1.25rem;
+  padding: 1rem 1.25rem;
+  border: 1px solid var(--frame);
+  border-radius: 8px;                           /* same rounding as .page */
+  box-shadow: 0 0 18px rgba(254, 0, 127, 0.25); /* same pink glow as .page */
+  background: rgba(13, 18, 22, 0.75);
+}
 .post-list a { text-decoration: none; }
 .post-list a:hover, .post-list a:focus-visible { text-decoration: underline; } /* still shows it's a link */
 .post-list li > a { font-size: 1.2rem; }
