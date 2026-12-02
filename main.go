@@ -17,10 +17,11 @@ type app struct {
 }
 
 type pageData struct {
-	Title string
-	Posts []Post // for /blog and /tags/{tag}
-	Post  *Post  // for /blog/{slug}
-	Tag   string // for /tags/{tag}
+	Title    string
+	Posts    []Post    // for /blog and /tags/{tag}
+	Post     *Post     // for /blog/{slug}
+	Tag      string    // for /tags/{tag}
+	Projects []Project // for /projects
 }
 
 func main() {
@@ -39,10 +40,16 @@ func main() {
 	}
 	log.Printf("loaded %d posts (dev mode: %v)", n, *dev)
 
+	n, err = loadProjects(db, "content/projects")
+	if err != nil {
+		log.Fatal(err)
+	}
+	log.Printf("loaded %d projects", n)
+
 	a := &app{
 		db:    db,
 		dev:   *dev,
-		pages: loadPages("home", "about", "404", "blog", "post", "tag"),
+		pages: loadPages("home", "about", "404", "blog", "post", "tag", "projects"),
 	}
 
 	mux := http.NewServeMux()
@@ -52,6 +59,7 @@ func main() {
 	mux.HandleFunc("GET /blog", a.blogList)
 	mux.HandleFunc("GET /blog/{slug}", a.blogPost)
 	mux.HandleFunc("GET /tags/{tag}", a.tagPage)
+	mux.HandleFunc("GET /projects", a.projectList)
 	mux.HandleFunc("/", a.notFound) // anything that didn't match above
 
 	log.Println("listening on http://localhost:8080")
@@ -114,6 +122,16 @@ func (a *app) tagPage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	a.render(w, http.StatusOK, "tag", pageData{Title: "Tag: " + tag, Posts: posts, Tag: tag})
+}
+
+// GET /projects: every project as a card, lowest weight first.
+func (a *app) projectList(w http.ResponseWriter, r *http.Request) {
+	projects, err := allProjects(a.db)
+	if err != nil {
+		a.serverError(w, err)
+		return
+	}
+	a.render(w, http.StatusOK, "projects", pageData{Title: "Projects", Projects: projects})
 }
 
 func (a *app) notFound(w http.ResponseWriter, r *http.Request) {

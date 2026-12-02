@@ -75,3 +75,42 @@ func TestPostsByTag(t *testing.T) {
 		t.Errorf("tag go = %+v, want hello-world with 2 tags", posts)
 	}
 }
+
+func TestLoadProjects(t *testing.T) {
+	db, err := openDB(t.TempDir() + "/test.db")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+
+	n, err := loadProjects(db, "content/projects")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n != 2 {
+		t.Fatalf("loaded %d projects, want 2", n)
+	}
+	// Loading twice must not fail on duplicate slugs.
+	if _, err := loadProjects(db, "content/projects"); err != nil {
+		t.Fatal("second load:", err)
+	}
+
+	projects, err := allProjects(db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(projects) != 2 {
+		t.Fatalf("got %d projects, want 2", len(projects))
+	}
+
+	// minimal-test has weight 0, so it sorts before my-zi-space (weight 1).
+	if projects[0].Slug != "minimal-test" || projects[1].Slug != "my-zi-space" {
+		t.Errorf("order = %s, %s; want minimal-test, my-zi-space", projects[0].Slug, projects[1].Slug)
+	}
+	if got := projects[1].Stack; len(got) != 4 || got[1] != "sqlite" {
+		t.Errorf("stack = %v, want [go sqlite html css]", got)
+	}
+	if projects[0].Stack != nil {
+		t.Errorf("minimal-test stack = %v, want nil", projects[0].Stack)
+	}
+}
