@@ -4,6 +4,7 @@ services:
     name: my-zi-space
     runtime: docker
     plan: free
+    region: frankfurt
     healthCheckPath: /robots.txt
     envVars:
       # sync: false means Render asks you for the value when you create the
