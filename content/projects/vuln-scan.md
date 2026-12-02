@@ -2,7 +2,7 @@
 title: "VULN-SCAN"
 summary: "A Python CLI that runs Nmap, Greenbone, Nikto, OWASP ZAP and SQLMap as one scanning and reporting pipeline."
 stack: [python, docker, nmap, owasp-zap, sqlmap]
-image: "/static/img/projects/vuln-scan.png"
+image: ""
 weight: 1
 ---
 

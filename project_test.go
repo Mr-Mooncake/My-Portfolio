@@ -8,13 +8,13 @@ import (
 )
 
 func TestParseProjectFull(t *testing.T) {
-	p, err := parseProject("content/projects/my-zi-space.md")
+	p, err := parseProject("content/projects/my-portfolio.md")
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	if p.Slug != "my-zi-space" {
-		t.Errorf("slug = %q, want my-zi-space", p.Slug)
+	if p.Slug != "my-portfolio" {
+		t.Errorf("slug = %q, want my-portfolio", p.Slug)
 	}
 	if len(p.Stack) != 4 || p.Stack[0] != "go" {
 		t.Errorf("stack = %v, want [go sqlite html css]", p.Stack)

@@ -35,14 +35,6 @@ memory for 10 minutes, behind a mutex so parallel requests don't fetch at the
 same time. If the API goes down, the server keeps serving the last good copy.
 If there is no copy yet, the user gets an error page instead of a crash.
 
-## My part: templates and CSS
-
-- Three templates (the gallery, the artist page and the error page), all
-  rendered with `html/template` so text from the API is escaped safely.
-- The styling for the cards, the artist pages and the filter panel.
-- Concert dates in a scrollable box per location, so bands with long tours
-  don't stretch the page.
-
 ## What I learned
 
 - Working inside someone else's data model and routes, and agreeing on what

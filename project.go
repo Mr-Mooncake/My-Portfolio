@@ -13,7 +13,7 @@ import (
 
 // Project is one Markdown file from content/projects, parsed and rendered.
 type Project struct {
-	Slug    string        // from the filename: my-zi-space.md -> my-zi-space
+	Slug    string        // from the filename: my-portfolio.md -> my-portfolio
 	Title   string        `yaml:"title"`
 	Summary string        `yaml:"summary"`
 	Stack   []string      `yaml:"stack"`

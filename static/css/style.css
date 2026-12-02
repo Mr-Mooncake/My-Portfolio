@@ -353,6 +353,7 @@ main:has(> .project-grid) { max-width: 1100px; } /* home and projects use the fu
   gap: 2rem 4rem;
   align-items: center;
 }
+.hero:not(:has(.hero-photo)) { grid-template-columns: 1fr; } /* no photo yet: text uses the full width */
 .hero h1 { font-weight: 500; font-size: 2rem; margin: 0 0 1.5rem; }
 .hero .lede { color: var(--fg); max-width: 60ch; margin: 0 0 2rem; }
 .stack-label { margin: 1.5rem 0 .5rem; color: var(--pink); font-size: 1.25rem; } /* same pink as the h1 */

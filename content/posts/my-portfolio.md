@@ -1,11 +1,11 @@
 ---
-title: "my-zi-space: this site"
+title: "My-Portfolio: this site"
 date: 2026-12-02
 tags: [project, go, meta]
 summary: "My portfolio and blog: a Go server with no framework, Markdown posts indexed in SQLite, and a pink-on-black design."
 ---
 
-my-zi-space is the site you're reading. I built it to learn Go's standard
+My-Portfolio is the site you're reading. I built it to learn Go's standard
 library properly, without a web framework doing the work for me.
 
 ## What it does

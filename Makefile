@@ -4,7 +4,7 @@ run:
 	go run . -dev
 
 build:
-	go build -o bin/my-zi-space .
+	go build -o bin/my-portfolio .
 
 test:
 	go test ./...

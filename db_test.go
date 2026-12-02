@@ -117,9 +117,9 @@ func TestLoadProjects(t *testing.T) {
 
 	// The stack round-trips through the comma-separated column.
 	for _, p := range projects {
-		if p.Slug == "my-zi-space" {
+		if p.Slug == "my-portfolio" {
 			if len(p.Stack) != 4 || p.Stack[1] != "sqlite" {
-				t.Errorf("my-zi-space stack = %v, want [go sqlite html css]", p.Stack)
+				t.Errorf("my-portfolio stack = %v, want [go sqlite html css]", p.Stack)
 			}
 		}
 	}
