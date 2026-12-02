@@ -1,0 +1,16 @@
+# Render Blueprint: in the Render dashboard choose New > Blueprint and pick this repo.
+services:
+  - type: web
+    name: my-zi-space
+    runtime: docker
+    plan: free
+    healthCheckPath: /robots.txt
+    envVars:
+      # sync: false means Render asks you for the value when you create the
+      # service; it is never stored in this file.
+      - key: SITE_URL # e.g. https://my-zi-space.onrender.com (no trailing slash)
+        sync: false
+      - key: TURSO_DATABASE_URL # e.g. libsql://my-zi-space-yourname.turso.io
+        sync: false
+      - key: TURSO_AUTH_TOKEN
+        sync: false

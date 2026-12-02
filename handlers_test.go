@@ -237,3 +237,49 @@ func TestIsBot(t *testing.T) {
 		}
 	}
 }
+
+// With a separate views database (Turso in production), counts go there,
+// not into the main database that is rebuilt from content/ on every start.
+func TestViewCounterSeparateDB(t *testing.T) {
+	db := testDB(t)
+	viewsDB, err := openDB(t.TempDir() + "/views.db")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { viewsDB.Close() })
+	a, err := newApp(db, false, testBaseURL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	a.viewsDB = viewsDB
+	h := a.routes()
+	get(t, h, "/blog/hello-world", browserUA)
+	get(t, h, "/blog/hello-world", browserUA)
+	if n, err := viewCount(viewsDB, "hello-world"); err != nil || n != 2 {
+		t.Errorf("views DB has %d, %v, want 2", n, err)
+	}
+	if n, err := viewCount(db, "hello-world"); err != nil || n != 0 {
+		t.Errorf("main DB has %d, %v, want 0", n, err)
+	}
+}
+
+func TestOpenViewsDBLocalFallback(t *testing.T) {
+	db := testDB(t)
+	got, err := openViewsDB(db, "", "")
+	if err != nil || got != db {
+		t.Fatalf("with no Turso URL, want the local db back, got %v, %v", got, err)
+	}
+}
+
+// A Turso connection that fails must say so, without the token in the message.
+func TestOpenViewsDBHidesToken(t *testing.T) {
+	const token = "secret-token-123"
+	_, err := openViewsDB(testDB(t), "http://127.0.0.1:1", token) // nothing listens on port 1
+	if err == nil {
+		t.Fatal("want an error for an unreachable database")
+	}
+	if strings.Contains(err.Error(), token) {
+		t.Errorf("error leaks the token: %v", err)
+	}
+	t.Log(err)
+}

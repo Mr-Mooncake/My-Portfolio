@@ -25,8 +25,9 @@ const (
 
 type app struct {
 	db      *sql.DB
-	dev     bool   // dev mode shows drafts and reloads templates on every request
-	baseURL string // e.g. https://example.com, no trailing slash; used for absolute links
+	viewsDB *sql.DB // where view counts live: Turso in production, else the same as db
+	dev     bool    // dev mode shows drafts and reloads templates on every request
+	baseURL string  // e.g. https://example.com, no trailing slash; used for absolute links
 	pages   map[string]*template.Template
 
 	assetMu  sync.Mutex
@@ -67,6 +68,17 @@ func main() {
 		log.Fatal(err)
 	}
 
+	// On a host that wipes local files (Render's free tier), set these so
+	// view counts are kept in Turso instead of data/site.db.
+	a.viewsDB, err = openViewsDB(db, os.Getenv("TURSO_DATABASE_URL"), os.Getenv("TURSO_AUTH_TOKEN"))
+	if err != nil {
+		log.Fatal(err)
+	}
+	if a.viewsDB != db {
+		defer a.viewsDB.Close()
+		log.Println("view counts are stored in Turso")
+	}
+
 	// Timeouts stop slow or stuck clients from holding connections open forever.
 	srv := &http.Server{
 		Addr:              *addr,
@@ -102,6 +114,7 @@ var pageNames = []string{"home", "about", "404", "blog", "post", "tag", "project
 func newApp(db *sql.DB, dev bool, baseURL string) (*app, error) {
 	a := &app{
 		db:       db,
+		viewsDB:  db,
 		dev:      dev,
 		baseURL:  strings.TrimSuffix(baseURL, "/"),
 		pages:    make(map[string]*template.Template),

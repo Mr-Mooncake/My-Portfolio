@@ -1,0 +1,6 @@
+.git
+.vscode
+bin
+data
+testdata
+*_test.go

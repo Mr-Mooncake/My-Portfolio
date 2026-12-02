@@ -141,9 +141,9 @@ func (a *app) views(r *http.Request, slug string) int {
 	var n int
 	var err error
 	if r.Method == http.MethodHead || isBot(r.UserAgent()) {
-		n, err = viewCount(a.db, slug)
+		n, err = viewCount(a.viewsDB, slug)
 	} else {
-		n, err = countView(a.db, slug)
+		n, err = countView(a.viewsDB, slug)
 	}
 	if err != nil {
 		log.Println("view counter:", err)
